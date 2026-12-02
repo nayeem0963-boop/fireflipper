@@ -1,0 +1,95 @@
+.city {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background: #a8b9cc;
+  color: #f8f6ef;
+  touch-action: none;
+  user-select: none;
+}
+
+.city-header,
+.city-instructions,
+.city-controls {
+  position: absolute;
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  width: fit-content;
+}
+
+.city-header {
+  top: max(12px, env(safe-area-inset-top));
+  width: auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.city-header h1,
+.city-header a,
+.city-instructions,
+.city-controls button,
+.city-loading {
+  border: 1px solid #c0d4e05c;
+  border-radius: 8px;
+  background: #152033ef;
+  padding: 6px 10px;
+}
+
+.city-header h1 { font: 700 clamp(17px, 3vw, 24px)/1.4 system-ui, sans-serif; }
+.city-header a { color: inherit; white-space: nowrap; font-size: 14px; pointer-events: auto; }
+
+.city-instructions {
+  top: calc(max(12px, env(safe-area-inset-top)) + 51px);
+  font-size: 13px;
+  pointer-events: none;
+}
+
+.city-status { color: #ffc294; font-weight: 700; }
+.city-touch { display: none; }
+.city-loading { margin: 1rem; width: fit-content; }
+.city-controls {
+  bottom: max(12px, env(safe-area-inset-bottom));
+  width: auto;
+  display: flex;
+  justify-content: flex-end;
+  align-items: end;
+  pointer-events: none;
+}
+
+.city-controls button {
+  min-width: 46px;
+  min-height: 46px;
+  font: 650 14px system-ui, sans-serif;
+  color: inherit;
+  cursor: pointer;
+  touch-action: none;
+  pointer-events: auto;
+}
+
+.city-controls button:active { background: #985035; }
+.city-actions { display: flex; gap: 6px; align-items: end; }
+.city-dpad, .city-steering, .city-pedals { display: none; }
+
+@media (any-pointer: coarse) {
+  .city-touch { display: block; }
+  .city-keyboard { display: none; }
+  .city-controls { justify-content: space-between; gap: 8px; }
+  .city-steering, .city-pedals { display: flex; gap: 4px; }
+  .city-steering button { font-size: 22px; }
+  .city-dpad {
+    display: grid;
+    grid-template-columns: repeat(3, 46px);
+    gap: 4px;
+  }
+  .city-dpad button:first-child { grid-column: 2; }
+  .city-dpad button:nth-child(2) { grid-column: 1; }
+  .city-dpad button { font-size: 22px; }
+}
+
+@media (max-width: 440px) {
+  .city-actions { flex-direction: column; align-items: stretch; }
+}
