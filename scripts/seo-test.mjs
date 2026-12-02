@@ -96,7 +96,10 @@ console.log('\n4. robots.txt, sitemap, manifest, 404');
   check('apple-touch-icon is 180x180 and favicon.ico exists', pngSize(join(prod, 'apple-touch-icon.png')).join('x') === '180x180' && existsSync(join(prod, 'favicon.ico')));
   const nf = read(prod, '404.html');
   check('a custom 404.html (Netlify serves it for unknown URLs): noindex, a heading, a link home, and it shares the favicon', /<meta name="robots" content="noindex/.test(nf) && /<h1>/.test(nf) && /<a href="\/">/.test(nf) && /favicon\.svg/.test(nf));
-  check('the site is a single page: the sitemap lists the one real URL and there are no redirects that could create soft-404s', !existsSync(join(prod, '_redirects')) && !existsSync(join(ROOT, 'netlify.toml')));
+  const rewrites = readFileSync(join(prod, '_redirects'), 'utf8').trim().split(/\r?\n/);
+  check('only the city route is rewritten, so unknown URLs still get the custom 404',
+    rewrites.length === 2 && rewrites.includes('/city /index.html 200')
+    && rewrites.includes('/city/ /index.html 200') && !existsSync(join(ROOT, 'netlify.toml')));
 }
 
 console.log('\n5. Deploy previews and branch deploys stay out of search results');
