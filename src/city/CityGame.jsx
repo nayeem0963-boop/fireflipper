@@ -89,7 +89,7 @@ export default function CityGame() {
       <aside className="city-instructions" aria-label="Controls">
         <p className="city-keyboard">WASD / arrows to move · E to enter or exit · Space to brake · R to reset</p>
         <p className="city-touch">{status.driving
-          ? 'Hold Drive and use the arrows to steer. Hold Brake to stop.'
+          ? 'Hold Drive. Steer with arrows. Hold Brake to stop.'
           : 'Hold the arrows to walk. Tap Enter car when close.'}</p>
         <p className="city-status">
           {status.driving ? `Driving · ${status.speed} km/h` : 'On foot'}
@@ -104,7 +104,7 @@ export default function CityGame() {
           {!status.driving && <HoldButton input={input} action="down" label="Back">↓</HoldButton>}
           <HoldButton input={input} action="right" label="Right">→</HoldButton>
         </div>
-        <div className="city-actions">
+        <div className={status.driving ? 'city-actions city-actions--driving' : 'city-actions'}>
           {status.driving && <div className="city-pedals" aria-label="Pedals">
             <HoldButton input={input} action="up" label="Drive">Drive</HoldButton>
             <HoldButton input={input} action="down" label="Reverse">Reverse</HoldButton>

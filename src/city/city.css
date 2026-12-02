@@ -93,3 +93,16 @@
 @media (max-width: 440px) {
   .city-actions { flex-direction: column; align-items: stretch; }
 }
+
+@media (any-pointer: coarse) and (max-width: 440px) {
+  .city-actions--driving {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .city-actions--driving .city-pedals,
+  .city-actions--driving > [aria-label='Brake'] { grid-column: 1 / -1; }
+  .city-actions--driving .city-pedals { order: 2; }
+  .city-actions--driving .city-pedals button { flex: 1; }
+  .city-actions--driving > [aria-label='Brake'] { order: 1; }
+}
