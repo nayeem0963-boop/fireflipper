@@ -59,13 +59,14 @@ console.log('\n2. Crawlable content (shown before the game loads, replaced by it
   const root = /<div id="root">([\s\S]*?<\/main>)\s*<\/div>/.exec(html)?.[1] ?? '';
   const h1 = [...root.matchAll(/<h1[^>]*>([\s\S]*?)<\/h1>/g)];
   check('exactly one <h1>, "Fire Flipper"', h1.length === 1 && /^Fire Flipper$/.test(h1[0][1].trim()));
-  check('the heading order is h1 then h2 (no skipped levels, no h3 without an h2)', !/<h[3-6]/.test(root) && (root.match(/<h2/g) ?? []).length >= 3 && root.indexOf('<h1') < root.indexOf('<h2'));
-  const words = root.replace(/<style[\s\S]*?<\/style>|<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
-  check('there is real text for a crawler (at least 120 words): what the game is, the five worlds, how to play, features', words >= 120 && ['Red Rock Canyon', 'Frosty Polar', 'Celestial Realm', 'Rose Sky Palace', 'Cloud Sanctuary', 'How to play', 'Features'].every((t) => root.includes(t)), `${words} words`);
+  check('the page names both games in h2 headings beneath the site heading', (root.match(/<h2>/g) ?? []).length === 2
+    && root.indexOf('<h1') < root.indexOf('<h2') && /<h2>Fire Flipper City<\/h2>/.test(root)
+    && /<h2>Journey to the Celestial City<\/h2>/.test(root));
+  check('both games have crawlable links with their descriptions', /href="\/city"/.test(root) && /href="\/journey"/.test(root)
+    && /Ember Garage/.test(root) && /Auto play/.test(root));
   check('it is a <main> landmark with a no-JavaScript message in <noscript>', /<main class="ff-seo">/.test(root) && /<noscript>[\s\S]*JavaScript[\s\S]*<\/noscript>/.test(root));
-  check('the page has no <img> (the game draws on a canvas), so there is no image without alt text', !/<img\b/.test(html));
-  const app = readFileSync(join(ROOT, 'src/components/ui/HomeScreen.jsx'), 'utf8');
-  check('the game\'s own home screen also has exactly one h1, "Fire Flipper", so the heading is the same before and after loading', (app.match(/<h1\b/g) ?? []).length === 1 && />Fire<\/span>/.test(app) && />Flipper<\/span>/.test(app));
+  check('all images in static markup have alt attributes', [...html.matchAll(/<img\b[^>]*>/g)]
+    .every(([tag]) => /\balt=/.test(tag)));
   check('the content makes only true claims: no rating, review, price other than free, or download link', !/aggregateRating|reviewCount|ratingValue/.test(html) && !/app store|google play/i.test(root));
 }
 
@@ -77,11 +78,18 @@ console.log('\n3. Structured data');
   check('one JSON-LD block that parses', blocks.length === 1 && !!data);
   const g = data?.['@graph'] ?? [];
   const site = g.find((n) => n['@type'] === 'WebSite');
-  const game = g.find((n) => n['@type'] === 'VideoGame');
+  const games = g.filter((n) => n['@type'] === 'VideoGame');
   check('a WebSite node with the production url and name', site?.url === `${SITE}/` && site?.name === 'Fire Flipper' && data['@context'] === 'https://schema.org');
-  check('a VideoGame node: name, url, description, image, genre, platform, play mode, free to play', !!game && game.url === `${SITE}/` && game.name.includes('Fire Flipper') && game.description.length > 60 && game.image.startsWith(SITE) && game.gamePlatform === 'Web browser' && game.playMode === 'SinglePlayer' && game.isAccessibleForFree === true && game.offers?.price === '0');
-  check('it invents nothing: no author, publisher, rating or review', !!game && !('author' in game) && !('publisher' in game) && !('aggregateRating' in game) && !('review' in game));
-  check('its @id values are unique and the game belongs to the website', new Set(g.map((n) => n['@id'])).size === g.length && game?.isPartOf?.['@id'] === site?.['@id']);
+  check('VideoGame nodes cover the city and journey', games.length === 2
+    && ['/city', '/journey'].every((path) => games.some((game) => game.url === SITE + path)));
+  check('both games declare browser support, single-player, a description, and free play', games.every((game) =>
+    game.name.length && game.description.length > 60 && game.image.startsWith(SITE) && game.genre.length
+    && game.gamePlatform === 'Web browser' && game.playMode === 'SinglePlayer'
+    && game.isAccessibleForFree === true && game.offers?.price === '0'));
+  check('no invented author, publisher, rating or review', games.every((game) =>
+    !('author' in game) && !('publisher' in game) && !('aggregateRating' in game) && !('review' in game)));
+  check('the @id values are unique and both games belong to the website', new Set(g.map((n) => n['@id'])).size === g.length
+    && games.every((game) => game.isPartOf?.['@id'] === site?.['@id']));
 }
 
 console.log('\n4. robots.txt, sitemap, manifest, 404');
@@ -95,11 +103,12 @@ console.log('\n4. robots.txt, sitemap, manifest, 404');
   check('the web manifest has a name, short name, start url, display, colours and 192 and 512 icons that exist at those sizes', !!man.name && !!man.short_name && man.start_url === '/' && !!man.display && /^#/.test(man.theme_color) && man.icons.every((i) => existsSync(join(prod, i.src)) && pngSize(join(prod, i.src)).join('x') === i.sizes) && man.icons.some((i) => i.sizes === '512x512') && man.icons.some((i) => i.sizes === '192x192'));
   check('apple-touch-icon is 180x180 and favicon.ico exists', pngSize(join(prod, 'apple-touch-icon.png')).join('x') === '180x180' && existsSync(join(prod, 'favicon.ico')));
   const nf = read(prod, '404.html');
-  check('a custom 404.html (Netlify serves it for unknown URLs): noindex, a heading, a link home, and it shares the favicon', /<meta name="robots" content="noindex/.test(nf) && /<h1>/.test(nf) && /<a href="\/">/.test(nf) && /favicon\.svg/.test(nf));
+  check('a custom 404.html (Netlify serves it for unknown URLs): noindex, a heading, a link home, and it shares the favicon', /<meta name="robots" content="noindex/.test(nf) && /<h1>/.test(nf) && /<a href="\/">/.test(nf) && /platform-icon\.png/.test(nf));
   const rewrites = readFileSync(join(prod, '_redirects'), 'utf8').trim().split(/\r?\n/);
-  check('only the city route is rewritten, so unknown URLs still get the custom 404',
-    rewrites.length === 2 && rewrites.includes('/city /index.html 200')
-    && rewrites.includes('/city/ /index.html 200') && !existsSync(join(ROOT, 'netlify.toml')));
+  const expected = ['/city', '/city/', '/journey', '/journey/'].map((path) => `${path} /index.html 200`);
+  check('only the game routes are rewritten, so unknown URLs still get the custom 404',
+    rewrites.length === expected.length && expected.every((rule) => rewrites.includes(rule))
+    && !existsSync(join(ROOT, 'netlify.toml')));
 }
 
 console.log('\n5. Deploy previews and branch deploys stay out of search results');

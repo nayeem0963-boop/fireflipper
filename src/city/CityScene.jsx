@@ -2,7 +2,9 @@ import { useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { Vector3 } from 'three';
 import { advanceCity, nearCar } from './simulation.js';
-import { BLOCKS, BUILDINGS, COLLIDERS, GARAGE } from './world.js';
+import { COLLIDERS } from './world.js';
+import { COURIER_OBJECTIVES, courierPrompt } from './courier.js';
+import { District, ObjectiveBeacon } from './District.jsx';
 
 function Box({ x = 0, y = 0, z = 0, width, height, depth, color }) {
   return (
@@ -10,32 +12,6 @@ function Box({ x = 0, y = 0, z = 0, width, height, depth, color }) {
       <boxGeometry args={[width, height, depth]} />
       <meshStandardMaterial color={color} />
     </mesh>
-  );
-}
-
-function StreetGrid() {
-  return (
-    <>
-      <Box y={-0.15} width={82} height={0.3} depth={82} color="#404957" />
-      {BLOCKS.map(({ x, z }) => (
-        <Box key={`${x},${z}`} x={x} z={z} y={0.055} width={23} height={0.11} depth={23} color="#a7a8a7" />
-      ))}
-      {BUILDINGS.map((box) => <Box key={`${box.x},${box.z}`} {...box} y={box.height / 2} />)}
-      {GARAGE.map((box) => <Box key={`${box.x},${box.z}`} {...box} y={box.height / 2} color="#576f72" />)}
-      <Box x={12} y={3.4} z={21} width={9.7} height={0.3} depth={8.6} color="#488082" />
-      {[-34, 0, 34].flatMap((road) => [-26, -18, -10, 10, 18, 26].map((mark) => (
-        <group key={`${road},${mark}`}>
-          <Box x={road} z={mark} y={0.01} width={0.13} height={0.02} depth={2.8} color="#ead69c" />
-          <Box x={mark} z={road} y={0.01} width={2.8} height={0.02} depth={0.13} color="#ead69c" />
-        </group>
-      )))}
-      {[-41, 41].map((edge) => (
-        <group key={edge}>
-          <Box x={edge} y={0.24} width={0.35} height={0.48} depth={82} color="#768493" />
-          <Box z={edge} y={0.24} width={82} height={0.48} depth={0.35} color="#768493" />
-        </group>
-      ))}
-    </>
   );
 }
 
@@ -53,7 +29,7 @@ function keepCameraClear(target, desired) {
   return desired;
 }
 
-function Actors({ simulation, input, onStatus }) {
+function Actors({ simulation, input, onStatus, stage }) {
   const playerMesh = useRef(null);
   const carMesh = useRef(null);
   const rig = useRef({
@@ -88,13 +64,22 @@ function Actors({ simulation, input, onStatus }) {
     keepCameraClear(view.target, camera.position);
     camera.lookAt(view.target);
 
+    const objective = COURIER_OBJECTIVES[state.courier];
+    const prompt = courierPrompt(state);
+    const bearing = objective
+      ? Math.atan2(objective.x - follow.x, follow.z - objective.z) - view.angle
+      : 0;
+    const direction = Math.round(bearing * 12 / Math.PI) * 15;
     const status = {
       driving,
       near: !driving && nearCar(state),
       speed: driving ? Math.round(Math.abs(car.speed) * 3.6) : 0,
       notice: state.notice,
+      stage: state.courier,
+      prompt,
+      direction,
     };
-    const signature = `${status.driving}|${status.near}|${status.speed}|${status.notice}`;
+    const signature = `${status.driving}|${status.near}|${status.speed}|${status.notice}|${status.stage}|${prompt?.distance}|${prompt?.action}|${direction}`;
     if (signature !== view.last) {
       view.last = signature;
       onStatus(status);
@@ -103,6 +88,7 @@ function Actors({ simulation, input, onStatus }) {
 
   return (
     <>
+      <ObjectiveBeacon stage={stage} />
       <group ref={playerMesh}>
         <Box y={0.35} width={0.52} height={0.62} depth={0.38} color="#27394e" />
         <Box y={0.9} width={0.68} height={0.6} depth={0.43} color="#27a7a0" />
@@ -122,16 +108,51 @@ function Actors({ simulation, input, onStatus }) {
   );
 }
 
+function AdaptiveResolution() {
+  const sample = useRef({ seconds: 0, frames: 0, steady: 0 });
+
+  useFrame(({ viewport, setDpr }, delta) => {
+    const windowSample = sample.current;
+    if (delta > 0.35 || document.hidden) {
+      Object.assign(windowSample, { seconds: 0, frames: 0, steady: 0 });
+      return;
+    }
+    windowSample.seconds += delta;
+    windowSample.frames++;
+    if (windowSample.seconds < 1.25) return;
+
+    const fps = windowSample.frames / windowSample.seconds;
+    const ceiling = Math.min(window.devicePixelRatio || 1, 1.25);
+    if (fps < 43 && viewport.dpr > 0.7) {
+      setDpr(Math.max(0.7, viewport.dpr - 0.15));
+      windowSample.steady = 0;
+    } else if (fps >= 57 && viewport.dpr < ceiling) {
+      windowSample.steady++;
+      if (windowSample.steady >= 4) {
+        setDpr(Math.min(ceiling, viewport.dpr + 0.1));
+        windowSample.steady = 0;
+      }
+    } else {
+      windowSample.steady = 0;
+    }
+    windowSample.seconds = 0;
+    windowSample.frames = 0;
+  });
+
+  return null;
+}
+
 export default function CityScene(props) {
   return (
-    <Canvas camera={{ position: [0, 4.6, 16.6], fov: 55, near: 0.1, far: 125 }} dpr={[1, 1.5]}
+    <Canvas camera={{ position: [0, 4.6, 16.6], fov: 55, near: 0.1, far: 125 }} dpr={[1, 1.25]}
       fallback={<p className="city-loading">Fire Flipper City needs WebGL.</p>}
       gl={{ powerPreference: 'high-performance' }}>
-      <color attach="background" args={['#a8b9cc']} />
-      <fog attach="fog" args={['#a8b9cc', 36, 111]} />
-      <hemisphereLight args={['#eaf3ff', '#817878', 2.1]} />
-      <directionalLight position={[-12, 19, 8]} intensity={2.0} />
-      <StreetGrid />
+      <color attach="background" args={['#e7a496']} />
+      <fog attach="fog" args={['#e7a496', 45, 110]} />
+      <hemisphereLight args={['#ffddbb', '#887095', 2.15]} />
+      <directionalLight position={[-12, 19, 8]} color="#ffd9a1" intensity={2.35} />
+      <District />
+      <AdaptiveResolution />
       <Actors {...props} />
     </Canvas>
   );

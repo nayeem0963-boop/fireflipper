@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { advanceCity, createCityState, interact, nearCar, resetVehicle } from '../src/city/simulation.js';
 import { clearPosition } from '../src/city/world.js';
+import { gameRoute } from '../src/routes.js';
+import { courierPrompt, startCourier } from '../src/city/courier.js';
 
 function hold(state, seconds, ...actions) {
   const held = new Set(actions);
@@ -83,4 +85,42 @@ test('a car can drive a full loop around a block and park', () => {
   hold(state, 0.5, 'brake');
   interact(state);
   assert.equal(state.driving, false);
+});
+
+test('courier delivery requires a pickup, a parked car and handoff on foot, and can be replayed', () => {
+  const state = createCityState();
+  startCourier(state);
+  assert.equal(state.courier, 'pickup');
+  hold(state, 11 / 4.7, 'down');
+  hold(state, 10 / 4.7, 'right');
+  assert.equal(courierPrompt(state).action, 'Pick up parcel');
+  interact(state);
+  assert.equal(state.courier, 'drive');
+  hold(state, 10 / 4.7, 'left');
+  hold(state, 4, 'up');
+  interact(state);
+  assert.ok(state.driving);
+  hold(state, 1.99, 'up');
+  hold(state, 1, 'brake');
+  assert.equal(state.courier, 'exit');
+  interact(state);
+  assert.equal(state.courier, 'deliver');
+  assert.equal(state.driving, false);
+  assert.equal(courierPrompt(state).action, undefined);
+  hold(state, 1.55, 'right');
+  assert.equal(courierPrompt(state).action, 'Deliver parcel');
+  interact(state);
+  assert.equal(state.courier, 'complete');
+  startCourier(state);
+  assert.equal(state.courier, 'pickup');
+});
+
+test('platform and game links keep existing runner query entry points', () => {
+  assert.equal(gameRoute('/', ''), 'platform');
+  assert.equal(gameRoute('/', '?utm_source=test'), 'platform');
+  assert.equal(gameRoute('/city/', '?version=v2'), 'city');
+  assert.equal(gameRoute('/journey/', ''), 'journey');
+  for (const query of ['?version=v2', '?hazards=0', '?fliers=0']) {
+    assert.equal(gameRoute('/', query), 'legacy-journey');
+  }
 });

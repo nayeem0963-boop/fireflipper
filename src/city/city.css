@@ -74,7 +74,7 @@
 .city-actions { display: flex; gap: 6px; align-items: end; }
 .city-dpad, .city-steering, .city-pedals { display: none; }
 
-@media (any-pointer: coarse) {
+@media (any-pointer: coarse), (max-width: 650px), (max-width: 930px) and (max-height: 530px) {
   .city-touch { display: block; }
   .city-keyboard { display: none; }
   .city-controls { justify-content: space-between; gap: 8px; }
@@ -94,7 +94,7 @@
   .city-actions { flex-direction: column; align-items: stretch; }
 }
 
-@media (any-pointer: coarse) and (max-width: 440px) {
+@media (max-width: 440px) {
   .city-actions--driving {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -105,4 +105,45 @@
   .city-actions--driving .city-pedals { order: 2; }
   .city-actions--driving .city-pedals button { flex: 1; }
   .city-actions--driving > [aria-label='Brake'] { order: 1; }
+}
+
+.city-mission {
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 1px solid #c0d4e05c;
+  pointer-events: auto;
+}
+
+.city-mission button {
+  min-height: 39px;
+  border: 1px solid #d5a273;
+  border-radius: 6px;
+  padding: 4px 10px;
+  background: #3c2934;
+  cursor: pointer;
+}
+
+.city-objective { display: flex; align-items: center; gap: 8px; }
+.city-objective strong, .city-mission > strong { color: #ffda99; }
+.city-direction { display: inline-block; color: #ffda99; font-size: 21px; line-height: 1; }
+
+@media (any-pointer: coarse), (max-width: 650px), (max-width: 930px) and (max-height: 530px) {
+  .city-mission button { min-height: 44px; }
+}
+
+@media (max-height: 470px) and (orientation: landscape) {
+  .city-instructions {
+    display: flex;
+    gap: 10px;
+    align-items: start;
+    font-size: 12px;
+    max-width: 92vw;
+  }
+
+  .city-instructions > p { display: none; }
+  .city-mission { border: 0; margin: 0; padding: 0; }
+  .city-mission button { min-height: 36px; }
 }

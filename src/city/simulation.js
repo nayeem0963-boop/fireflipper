@@ -1,3 +1,4 @@
+import { courierAction, updateCourier } from './courier.js';
 import { clearPosition, PARKED_CAR, SPAWN } from './world.js';
 
 const WALK_RADIUS = 0.38;
@@ -10,6 +11,7 @@ export function createCityState() {
     player: { ...SPAWN, heading: 0 },
     car: { ...PARKED_CAR, speed: 0 },
     driving: false,
+    courier: 'idle',
     notice: '',
   };
 }
@@ -38,6 +40,7 @@ export function nearCar({ car, player }) {
 }
 
 export function interact(state) {
+  if (courierAction(state)) return;
   const { player, car } = state;
   state.notice = '';
   if (!state.driving) {
@@ -61,6 +64,7 @@ export function interact(state) {
     Object.assign(player, { x, z, heading: car.heading });
     car.speed = 0;
     state.driving = false;
+    updateCourier(state);
     return;
   }
   state.notice = 'No room to get out here. Move the car or reset.';
@@ -71,6 +75,7 @@ export function resetVehicle(state) {
   if (!state.driving && !canWalk(state.player.x, state.player.z, state.car)) {
     Object.assign(state.player, SPAWN, { heading: 0 });
   }
+  updateCourier(state);
   state.notice = 'Car reset to the starting point.';
 }
 
@@ -100,4 +105,5 @@ export function advanceCity(state, actions, dt) {
   const z = car.z - Math.cos(heading) * car.speed * dt;
   if (canDrive(x, z, heading)) Object.assign(car, { x, z, heading });
   else car.speed = 0;
+  updateCourier(state);
 }

@@ -40,7 +40,7 @@ for (const [name, opts, themeId] of CASES) {
   const p = await ctx.newPage();
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
-  await p.goto(`http://localhost:${PORT}`);
+  await p.goto(`http://localhost:${PORT}/journey`);
   await p.waitForSelector('.birdchip', { timeout: 20000 });
   // Switch with the theme switch and check the page restyles (and that its choice sticks).
   const other = themeId === 'red' ? 'blue' : 'red';
@@ -169,7 +169,7 @@ for (const [name, opts] of CASES) {
   await p.getByRole('button', { name: /back|menu/i }).first().click().catch(() => {});
   await p.waitForSelector('.modecard', { timeout: 20000 });
   check(`${name} (versions): back on the menu it is still v2`, (await radio(/flame runner/i).getAttribute('aria-checked')) === 'true');
-  await p.goto(`http://localhost:${PORT}/`);
+  await p.goto(`http://localhost:${PORT}/journey`);
   await p.waitForSelector('.modecard', { timeout: 20000 });
   check(`${name} (versions): a plain reload remembers v2`, (await radio(/flame runner/i).getAttribute('aria-checked')) === 'true');
   await p.getByRole('button', { name: /watch auto play/i }).click();
@@ -196,7 +196,7 @@ for (const [name, opts] of CASES) {
   p.on('pageerror', (e) => errors.push(e.message));
   p.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await p.addInitScript(() => { if (!localStorage.getItem('fireflipper:bestScore')) localStorage.setItem('fireflipper:bestScore', '4321'); });
-  await p.goto(`http://localhost:${PORT}/`);
+  await p.goto(`http://localhost:${PORT}/journey`);
   await p.waitForSelector('.birdchip', { timeout: 20000 });
   const keys = () => p.evaluate(() => JSON.stringify(Object.keys(localStorage).filter((k) => /journey|bestScore|stats|achievements|daily|flown/.test(k)).sort().map((k) => [k, localStorage.getItem(k)])));
   const before = await keys();

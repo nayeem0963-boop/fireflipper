@@ -47,7 +47,7 @@ export default function HomeScreen() {
   return (
     <main className="home">
       <header className="home__topbar">
-        <span className="home__domain">fireflipper.com</span>
+        <a className="home__domain" href="/">All games</a>
         <span className="home__orbs" title="Fire orbs collected in every mode">
           <span className="orb-dot" aria-hidden="true" />
           <span className="sr-only">Orbs collected: </span>

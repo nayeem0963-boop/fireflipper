@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useGameStore, SCREENS } from './store/useGameStore.js';
 import HomeScreen from './components/ui/HomeScreen.jsx';
 import GameScreen from './components/game/GameScreen.jsx';
@@ -12,6 +13,9 @@ import RewardsPanel from './components/ui/RewardsPanel.jsx';
  * layout, and all state lives in the Zustand store.
  */
 export default function App() {
+  useEffect(() => {
+    document.title = 'Fire Flipper: Journey to the Celestial City';
+  }, []);
   const screen = useGameStore((s) => s.screen);
   const settingsOpen = useGameStore((s) => s.settingsOpen);
   const avatarsOpen = useGameStore((s) => s.avatarsOpen);
@@ -21,6 +25,7 @@ export default function App() {
 
   return (
     <>
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Inter:wght@400;500;600;700&display=swap" />
       {screen === SCREENS.HOME && <HomeScreen />}
       {screen === SCREENS.GAME && <GameScreen />}
       {settingsOpen && <SettingsPanel />}

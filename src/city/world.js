@@ -15,7 +15,14 @@ export const GARAGE = [
   { x: 12, z: 25, width: 9, depth: 0.6, height: 3.3 },
   { x: 16.5, z: 21, width: 0.6, depth: 8, height: 3.3 },
 ];
-export const COLLIDERS = [...BUILDINGS, ...GARAGE];
+export const COLLIDERS = [
+  ...BUILDINGS, ...GARAGE,
+  ...[-6, 6].map((x) => ({ x, z: -30, width: 1.75, depth: 1.65, height: 7.4 })),
+  ...[-16.1, -12.1, -8.1].map((z) => ({ x: 11.2, z, width: 1.4, depth: 2.94, height: 1.14 })),
+  ...[-5.9, 5.9].flatMap((x) => [-27, -7, 7, 27].map((z) => (
+    { x, z, width: 0.16, depth: 0.16, height: 3.27 }
+  ))),
+];
 
 export function clearPosition(x, z, radius) {
   if (Math.abs(x) + radius > WORLD_EDGE || Math.abs(z) + radius > WORLD_EDGE) return false;

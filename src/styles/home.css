@@ -36,7 +36,8 @@
   font-size: 0.78rem;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: var(--text-dim);
+  color: var(--text-muted);
+  white-space: nowrap;
 }
 .home__orbs {
   display: inline-flex;
@@ -412,13 +413,9 @@
   }
 }
 @media (max-width: 420px) {
-  /* Make room for the theme switch next to the sound and settings buttons */
-  .home__domain {
-    display: none;
-  }
-  .home__topbar {
-    justify-content: flex-end;
-  }
+  .home__topbar { gap: 7px; flex-wrap: wrap; }
+  .home__domain { font-size: 0.68rem; letter-spacing: 0.07em; }
+  .home__orbs { margin-left: 0; padding-inline: 6px; }
 }
 
 /* Auto play and Journey Preview: two secondary buttons side by side under Play */
