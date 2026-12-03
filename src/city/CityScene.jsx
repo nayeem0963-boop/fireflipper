@@ -2,7 +2,8 @@ import { useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { Vector3 } from 'three';
 import { advanceCity, nearCar } from './simulation.js';
-import { COLLIDERS } from './world.js';
+import { BLOCKS, COLLIDERS } from './world.js';
+import CourierAvatar from './CourierAvatar.jsx';
 import { COURIER_OBJECTIVES, courierPrompt } from './courier.js';
 import { District, ObjectiveBeacon } from './District.jsx';
 
@@ -31,6 +32,7 @@ function keepCameraClear(target, desired) {
 
 function Actors({ simulation, input, onStatus, stage }) {
   const playerMesh = useRef(null);
+  const walking = useRef(false);
   const carMesh = useRef(null);
   const rig = useRef({
     target: new Vector3(), desired: new Vector3(), angle: 0, last: '', elapsed: 0,
@@ -39,7 +41,9 @@ function Actors({ simulation, input, onStatus, stage }) {
   useFrame(({ camera }, delta) => {
     const state = simulation.current;
     const view = rig.current;
+    const { x: previousX, z: previousZ } = state.player;
     view.elapsed += Math.min(delta, 0.08);
+    const stepped = view.elapsed >= 1 / 120;
     while (view.elapsed >= 1 / 120) {
       advanceCity(state, input.current.actions, 1 / 120);
       view.elapsed -= 1 / 120;
@@ -47,7 +51,9 @@ function Actors({ simulation, input, onStatus, stage }) {
 
     const { player, car, driving } = state;
     playerMesh.current.visible = !driving;
-    playerMesh.current.position.set(player.x, 0.11, player.z);
+    if (stepped) walking.current = !driving && (player.x !== previousX || player.z !== previousZ);
+    const onSidewalk = BLOCKS.some(({ x, z }) => Math.abs(player.x - x) <= 11.5 && Math.abs(player.z - z) <= 11.5);
+    playerMesh.current.position.set(player.x, onSidewalk ? 0.11 : 0, player.z);
     playerMesh.current.rotation.y = -player.heading;
     carMesh.current.position.set(car.x, 0.11, car.z);
     carMesh.current.rotation.y = -car.heading;
@@ -90,9 +96,13 @@ function Actors({ simulation, input, onStatus, stage }) {
     <>
       <ObjectiveBeacon stage={stage} />
       <group ref={playerMesh}>
-        <Box y={0.35} width={0.52} height={0.62} depth={0.38} color="#27394e" />
-        <Box y={0.9} width={0.68} height={0.6} depth={0.43} color="#27a7a0" />
-        <Box y={1.38} width={0.4} height={0.42} depth={0.4} color="#f3c091" />
+        <CourierAvatar movement={walking} fallback={(
+          <>
+            <Box y={0.35} width={0.52} height={0.62} depth={0.38} color="#27394e" />
+            <Box y={0.9} width={0.68} height={0.6} depth={0.43} color="#27a7a0" />
+            <Box y={1.38} width={0.4} height={0.42} depth={0.4} color="#f3c091" />
+          </>
+        )} />
       </group>
       <group ref={carMesh}>
         <Box y={0.48} width={1.77} height={0.59} depth={3.7} color="#ed6b36" />

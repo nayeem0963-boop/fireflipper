@@ -11,6 +11,8 @@
   Cache-Control: public, max-age=0, must-revalidate
 /images/*
   Cache-Control: public, max-age=0, must-revalidate
+/models/*
+  Cache-Control: public, max-age=0, must-revalidate
 
 # Small site files (search engines, icons, the app manifest, the custom 404 page) also keep fixed names: always revalidated.
 /robots.txt
