@@ -176,7 +176,7 @@ export default function CityScene(props) {
       <fog attach="fog" args={['#e7a496', 45, 110]} />
       <hemisphereLight args={['#ffddbb', '#887095', 2.15]} />
       <directionalLight position={[-12, 19, 8]} color="#ffd9a1" intensity={2.35} />
-      <District />
+      <District stage={props.stage} />
       <AdaptiveResolution />
       <Actors {...props} />
     </Canvas>

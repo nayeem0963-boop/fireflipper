@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef } from 'react';
 import { Color, Matrix4, Vector3, Quaternion } from 'three';
-import { BLOCKS, BUILDINGS, GARAGE } from './world.js';
+import { BLOCKS, BUILDINGS, GARAGE, GARAGE_BENCH } from './world.js';
 import { COURIER_OBJECTIVES } from './courier.js';
+import DistrictSign from './DistrictSign.jsx';
 
 // The district is built from colored instances. Roads and facades share a draw call.
 const boxes = [];
@@ -35,7 +36,12 @@ for (const { x, z, width, depth, height } of GARAGE) {
 }
 box(12, 3.4, 21, 9.7, 0.3, 8.6, '#346664');
 box(7.1, 3.44, 21, 0.16, 0.36, 7.4, '#edb15c');
-box(10, 0.28, 21.1, 0.75, 0.55, 0.75, '#d88449');
+// A pickup bench sits against the garage's back wall and leaves the approach open.
+const bench = GARAGE_BENCH;
+box(bench.x, bench.height - 0.075, bench.z, bench.width, 0.15, bench.depth, '#875640');
+for (const z of [bench.z - 1, bench.z + 1]) box(bench.x, 0.49, z, 1.06, 0.72, 0.18, '#583d3c');
+box(10.35, 0.12, 21, 1.35, 0.03, 1.35, '#f4bd70');
+box(10.35, 0.14, 21, 1.16, 0.02, 1.16, '#685b53');
 
 for (const road of [-34, 0, 34]) {
   for (const mark of [-26, -21, -10, 10, 21, 26]) {
@@ -70,6 +76,10 @@ for (const [index, z] of [-16.1, -12.1, -8.1].entries()) {
   const awning = ['#cb596b', '#dba95f', '#5d9c8d'][index];
   box(x, 0.59, z, 1.05, 0.92, 2.8, '#895e4d');
   box(x - 0.17, 1.07, z, 1.4, 0.14, 2.94, '#d7a979');
+  for (const offset of [-0.73, 0, 0.73]) {
+    box(x - 0.15, 1.16, z + offset, 0.54, 0.14, 0.5, '#7c483d');
+    box(x - 0.15, 1.28, z + offset, 0.41, 0.1, 0.39, ['#ef9c57', '#b5af60', '#c9605f'][index]);
+  }
   for (let stripe = -2; stripe <= 2; stripe++) {
     box(x, 2.52, z + stripe * 0.56, 2.65, 0.19, 0.57, stripe % 2 === 0 ? awning : '#eed5a1');
   }
@@ -78,7 +88,7 @@ for (const [index, z] of [-16.1, -12.1, -8.1].entries()) {
   }
 }
 for (const z of [-18.65, -11.35]) {
-  box(3, 0.015, z, 4.8, 0.02, 0.11, '#eddbad');
+  box(2.2, 0.015, z, 6.4, 0.02, 0.11, '#eddbad');
 }
 box(5.36, 0.015, -15, 0.11, 0.02, 7.4, '#eddbad');
 
@@ -115,10 +125,39 @@ function Architecture() {
   );
 }
 
-export function District() {
+function Parcel({ stage }) {
+  const { x, z } = COURIER_OBJECTIVES.pickup;
+  return (
+    <group position={[x + 0.35, 0.17, z]} visible={stage === 'pickup' || stage === 'idle'}>
+      <mesh position={[0, 0.24, 0]}>
+        <boxGeometry args={[0.65, 0.48, 0.55]} />
+        <meshStandardMaterial color="#bd7542" roughness={0.94} />
+      </mesh>
+      <mesh position={[0, 0.484, 0]}>
+        <boxGeometry args={[0.13, 0.01, 0.551]} />
+        <meshStandardMaterial color="#f5d29a" />
+      </mesh>
+      <mesh position={[0, 0.24, 0.276]}>
+        <boxGeometry args={[0.13, 0.48, 0.01]} />
+        <meshStandardMaterial color="#f5d29a" />
+      </mesh>
+    </group>
+  );
+}
+
+export function District({ stage }) {
   return (
     <>
       <Architecture />
+      <DistrictSign label="EMBER GARAGE" width={6.2} height={0.65}
+        position={[7, 3.62, 21]} rotation={[0, -Math.PI / 2, 0]} color="#25494d" />
+      <DistrictSign label="LANTERN MARKET" width={3.4} height={0.49}
+        position={[9.83, 2.69, -16.1]} rotation={[0, -Math.PI / 2, 0]} color="#793d54" />
+      <DistrictSign label="P" width={1.2} height={1.2}
+        position={[3.5, 0.026, -15]} rotation={[-Math.PI / 2, 0, 0]} color="#584352" />
+      <DistrictSign label="BEACON GATE" width={5.7} height={0.55}
+        position={[0, 7.05, -29.05]} rotation={[0, 0, 0]} color="#79454d" />
+      <Parcel stage={stage} />
       <mesh position={[0, 8.65, -30]} rotation={[0, 0, Math.PI / 4]}>
         <octahedronGeometry args={[1.3]} />
         <meshStandardMaterial color="#ffc478" emissive="#c85e2b" emissiveIntensity={0.65} />
