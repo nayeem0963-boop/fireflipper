@@ -1,7 +1,7 @@
 {
-  "name": "Fire Flipper",
-  "short_name": "Fire Flipper",
-  "description": "Play Fire Flipper City and Journey to the Celestial City in your browser.",
+  "name": "Fire Flipper City",
+  "short_name": "Fire Flipper City",
+  "description": "Explore the streets below the Celestial City on foot or by car.",
   "id": "/",
   "start_url": "/",
   "scope": "/",
@@ -10,9 +10,19 @@
   "lang": "en",
   "background_color": "#161221",
   "theme_color": "#161221",
-  "categories": ["games"],
+  "categories": [
+    "games"
+  ],
   "icons": [
-    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
   ]
 }
