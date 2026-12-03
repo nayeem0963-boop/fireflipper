@@ -4,6 +4,8 @@ import { Vector3 } from 'three';
 import { advanceCity, nearCar } from './simulation.js';
 import { BLOCKS, COLLIDERS } from './world.js';
 import CourierAvatar from './CourierAvatar.jsx';
+import Hatchback from './Hatchback.jsx';
+import ModelFallback from './ModelFallback.jsx';
 import { COURIER_OBJECTIVES, courierPrompt } from './courier.js';
 import { District, ObjectiveBeacon } from './District.jsx';
 
@@ -34,6 +36,7 @@ function Actors({ simulation, input, onStatus, stage }) {
   const playerMesh = useRef(null);
   const walking = useRef(false);
   const carMesh = useRef(null);
+  const wheels = useRef({ travel: 0, turn: 0 });
   const rig = useRef({
     target: new Vector3(), desired: new Vector3(), angle: 0, last: '', elapsed: 0,
   });
@@ -45,7 +48,10 @@ function Actors({ simulation, input, onStatus, stage }) {
     view.elapsed += Math.min(delta, 0.08);
     const stepped = view.elapsed >= 1 / 120;
     while (view.elapsed >= 1 / 120) {
+      const { x, z } = state.car;
       advanceCity(state, input.current.actions, 1 / 120);
+      const { x: nextX, z: nextZ, speed } = state.car;
+      wheels.current.travel += Math.hypot(nextX - x, nextZ - z) * Math.sign(speed);
       view.elapsed -= 1 / 120;
     }
 
@@ -55,7 +61,10 @@ function Actors({ simulation, input, onStatus, stage }) {
     const onSidewalk = BLOCKS.some(({ x, z }) => Math.abs(player.x - x) <= 11.5 && Math.abs(player.z - z) <= 11.5);
     playerMesh.current.position.set(player.x, onSidewalk ? 0.11 : 0, player.z);
     playerMesh.current.rotation.y = -player.heading;
-    carMesh.current.position.set(car.x, 0.11, car.z);
+    const onCarSidewalk = BLOCKS.some(({ x, z }) => Math.abs(car.x - x) <= 11.5 && Math.abs(car.z - z) <= 11.5);
+    carMesh.current.position.set(car.x, onCarSidewalk ? 0.11 : 0, car.z);
+    const { actions } = input.current;
+    wheels.current.turn = driving ? Number(actions.has('right')) - Number(actions.has('left')) : 0;
     carMesh.current.rotation.y = -car.heading;
 
     const follow = driving ? car : player;
@@ -105,14 +114,20 @@ function Actors({ simulation, input, onStatus, stage }) {
         )} />
       </group>
       <group ref={carMesh}>
-        <Box y={0.48} width={1.77} height={0.59} depth={3.7} color="#ed6b36" />
-        <Box y={0.93} z={0.14} width={1.53} height={0.45} depth={1.74} color="#273c50" />
-        {[-0.82, 0.82].flatMap((x) => [-1.17, 1.17].map((z) => (
-          <Box key={`${x},${z}`} x={x} y={0.24} z={z} width={0.36} height={0.46} depth={0.65} color="#1f2531" />
-        )))}
-        {[-0.63, 0.63].map((x) => (
-          <Box key={x} x={x} y={0.52} z={-1.86} width={0.34} height={0.16} depth={0.08} color="#ffe8ad" />
-        ))}
+        <ModelFallback fallback={(
+          <>
+            <Box y={0.48} width={1.77} height={0.59} depth={3.7} color="#ed6b36" />
+            <Box y={0.93} z={0.14} width={1.53} height={0.45} depth={1.74} color="#273c50" />
+            {[-0.82, 0.82].flatMap((x) => [-1.17, 1.17].map((z) => (
+              <Box key={`${x},${z}`} x={x} y={0.24} z={z} width={0.36} height={0.46} depth={0.65} color="#1f2531" />
+            )))}
+            {[-0.63, 0.63].map((x) => (
+              <Box key={x} x={x} y={0.52} z={-1.86} width={0.34} height={0.16} depth={0.08} color="#ffe8ad" />
+            ))}
+          </>
+        )}>
+          <Hatchback motion={wheels} />
+        </ModelFallback>
       </group>
     </>
   );

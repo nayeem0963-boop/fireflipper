@@ -1,20 +1,9 @@
-import { Component, Suspense, useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useLoader } from '@react-three/fiber';
 import { AnimationClip, AnimationMixer, Quaternion } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
-
-class AvatarBoundary extends Component {
-  state = { failed: false };
-
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-
-  render() {
-    return this.state.failed ? this.props.fallback : this.props.children;
-  }
-}
+import ModelFallback from './ModelFallback.jsx';
 
 function makeStandingPose(walk) {
   // Average opposite strides to relax the limbs without introducing another downloaded clip.
@@ -71,10 +60,8 @@ function CourierModel({ movement }) {
 
 export default function CourierAvatar({ movement, fallback }) {
   return (
-    <AvatarBoundary fallback={fallback}>
-      <Suspense fallback={fallback}>
-        <CourierModel movement={movement} />
-      </Suspense>
-    </AvatarBoundary>
+    <ModelFallback fallback={fallback}>
+      <CourierModel movement={movement} />
+    </ModelFallback>
   );
 }
