@@ -48,3 +48,10 @@
 .arena-feedback--hit { color: #ffba7d; }
 .arena-feedback--block { color: #a3e9e5; }
 .arena-feedback--miss { color: #e1d8e6; }
+
+.arena-header-actions { display: flex; align-items: center; gap: 5px; }
+.arena-header-actions button { min-height: 35px; white-space: nowrap; padding: 4px 8px; font-size: 12px; }
+@media (max-width: 450px) {
+  .arena-header h1 { line-height: 1.2; }
+  .arena-header-actions a { font-size: 12px; padding-inline: 6px; }
+}

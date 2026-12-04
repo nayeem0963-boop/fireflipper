@@ -4,6 +4,7 @@ import ModelFallback from '../city/ModelFallback.jsx';
 import Fighter from './Fighter.jsx';
 import { BOUT_STEP, FEEDBACK_TICKS } from './bout.js';
 import { MAX_ROUNDS, newMatch, startRound, stepMatch } from './match.js';
+import { createArenaAudio, readArenaMute, saveArenaMute } from './audio.js';
 import './arena.css';
 
 const keys = {
@@ -35,7 +36,7 @@ function statusOf(match) {
   };
 }
 
-function MatchLoop({ match, input, onStatus }) {
+function MatchLoop({ match, input, sound, onStatus }) {
   const elapsed = useRef(0);
   const last = useRef('');
   useFrame((_, delta) => {
@@ -43,7 +44,10 @@ function MatchLoop({ match, input, onStatus }) {
     const held = input.current;
     const direction = Number(held.has('right')) - Number(held.has('left'));
     while (elapsed.current >= BOUT_STEP) {
+      const previous = match.current.bout.feedback;
       stepMatch(match.current, { direction, punch: held.has('punch'), guard: held.has('guard') });
+      const feedback = match.current.bout.feedback;
+      if (feedback && feedback !== previous) sound.play(feedback.kind);
       elapsed.current -= BOUT_STEP;
     }
     const status = statusOf(match.current);
@@ -174,6 +178,16 @@ export default function Arena() {
   const input = useRef(new Set());
   const sources = useRef(new Map());
   const [status, setStatus] = useState(() => statusOf(match.current));
+  const [muted, setMuted] = useState(readArenaMute);
+  const [sound] = useState(() => createArenaAudio(muted));
+
+  function toggleSound() {
+    const next = !muted;
+    setMuted(next);
+    saveArenaMute(next);
+    sound.setMuted(next);
+    if (!next) sound.enable();
+  }
 
   function setHeld(action, down, key) {
     if (down) sources.current.set(key, action);
@@ -182,6 +196,7 @@ export default function Arena() {
   }
 
   function start() {
+    sound.enable();
     if (match.current.phase === 'complete') match.current = newMatch();
     sources.current.clear();
     input.current.clear();
@@ -210,8 +225,9 @@ export default function Arena() {
       window.removeEventListener('keyup', up);
       window.removeEventListener('blur', clear);
       document.removeEventListener('visibilitychange', clear);
+      sound.close();
     };
-  }, []);
+  }, [sound]);
 
   return (
     <main className="arena">
@@ -223,7 +239,7 @@ export default function Arena() {
         <directionalLight position={[-3, 6, 5]} color="#ffc590" intensity={2} />
         <Scenery />
         <Impact match={match} />
-        <MatchLoop match={match} input={input} onStatus={setStatus} />
+        <MatchLoop match={match} input={input} sound={sound} onStatus={setStatus} />
         <ModelFallback fallback={(
           <>
             <Placeholder match={match} role="player" color="#3da6a1" />
@@ -236,7 +252,12 @@ export default function Arena() {
       </Canvas>
       <header className="arena-header">
         <h1>Lantern Market Arena</h1>
-        <a href="/city">Back to City</a>
+        <div className="arena-header-actions">
+          <button type="button" aria-pressed={muted} aria-label="Mute arena sound" onClick={toggleSound}>
+            {muted ? 'Sound off' : 'Sound on'}
+          </button>
+          <a href="/city">Back to City</a>
+        </div>
       </header>
       <div className="arena-score">
         <label>Sports Boy · {status.playerWins} {status.playerWins === 1 ? 'win' : 'wins'} <progress max="100" value={status.player} /></label>
