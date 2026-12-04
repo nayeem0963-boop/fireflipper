@@ -171,6 +171,17 @@ export function createShowcase(canvas) {
 
   return {
     ready, resize, render,
+    audioPosition(x,z) {
+      const dx=x-camera.position.x;
+      const dz=z-camera.position.z;
+      const distance=Math.hypot(dx,dz);
+      const right=camera.matrixWorld.elements;
+      const across=dx*right[0]+dz*right[2];
+      return {
+        pan:T.MathUtils.clamp(across/Math.max(2.8,distance*.76),-.83,.83),
+        volume:1/(1+Math.max(0,distance-3)*.064),
+      };
+    },
     setDuration(duration) { cut=createCut(duration); },
     dispose() {
       disposed=true;
