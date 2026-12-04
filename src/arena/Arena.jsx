@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import ModelFallback from '../city/ModelFallback.jsx';
 import Fighter from './Fighter.jsx';
+import StreetStage from './StreetStage.jsx';
 import { BOUT_STEP, DIFFICULTIES, FEEDBACK_TICKS } from './bout.js';
 import { MAX_ROUNDS, newMatch, startRound, stepMatch } from './match.js';
 import { createArenaAudio, readArenaMute, saveArenaMute } from './audio.js';
@@ -117,43 +118,6 @@ function Framing() {
   return null;
 }
 
-function Scenery() {
-  return (
-    <>
-      <mesh rotation-x={-Math.PI / 2}>
-        <planeGeometry args={[34, 19]} />
-        <meshStandardMaterial color="#9d7163" />
-      </mesh>
-      <mesh position={[0, 0.006, 0]} rotation-x={-Math.PI / 2}>
-        <planeGeometry args={[8.9, 2.9]} />
-        <meshStandardMaterial color="#c28d70" />
-      </mesh>
-      {[-5.1, 0, 5.1].map((x, index) => (
-        <group position={[x, 0, -3.4]} key={x}>
-          <mesh position={[0, 1.65, -0.58]}>
-            <boxGeometry args={[4.85, 3.3, 0.28]} />
-            <meshStandardMaterial color={['#855668', '#9d6258', '#876070'][index]} />
-          </mesh>
-          <mesh position={[0, 0.71, 0.48]}>
-            <boxGeometry args={[2.48, 1.42, 0.76]} />
-            <meshStandardMaterial color="#583f4c" />
-          </mesh>
-          {[-0.98, -0.49, 0, 0.49, 0.98].map((stripe, i) => (
-            <mesh key={stripe} position={[stripe, 2.46, 0.38]} rotation-x={-0.17}>
-              <boxGeometry args={[0.495, 0.12, 1.9]} />
-              <meshStandardMaterial color={i % 2 ? '#e8bb84' : ['#b65066', '#558579', '#b95165'][index]} />
-            </mesh>
-          ))}
-          <mesh position={[0, 2.18, 1.24]}>
-            <sphereGeometry args={[0.135, 10, 6]} />
-            <meshBasicMaterial color="#ffd297" />
-          </mesh>
-        </group>
-      ))}
-    </>
-  );
-}
-
 function Control({ label, action, setHeld }) {
   return (
     <button type="button"
@@ -248,10 +212,7 @@ export default function Arena() {
       <Canvas orthographic camera={{ position: [0, 3, 9], near: 0.1, far: 50 }} dpr={[0.8, 1.25]}
         fallback={<p>Lantern Market Arena needs WebGL.</p>}>
         <Framing />
-        <color attach="background" args={['#554159']} />
-        <hemisphereLight args={['#ffdfc4', '#856c9b', 2.4]} />
-        <directionalLight position={[-3, 6, 5]} color="#ffc590" intensity={2} />
-        <Scenery />
+        <StreetStage />
         <Impact match={match} />
         <MatchLoop match={match} input={input} sound={sound} onStatus={setStatus} />
         <ModelFallback key={playerAsset} fallback={(
