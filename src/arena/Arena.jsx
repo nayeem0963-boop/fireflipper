@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import ModelFallback from '../city/ModelFallback.jsx';
 import Fighter from './Fighter.jsx';
-import { BOUT_STEP, FEEDBACK_TICKS } from './bout.js';
+import { BOUT_STEP, DIFFICULTIES, FEEDBACK_TICKS } from './bout.js';
 import { MAX_ROUNDS, newMatch, startRound, stepMatch } from './match.js';
 import { createArenaAudio, readArenaMute, saveArenaMute } from './audio.js';
 import './arena.css';
@@ -30,6 +30,7 @@ function statusOf(match) {
     player: player.health, rival: rival.health, seconds: Math.ceil(clock / 60), roundResult,
     round: match.round, phase: match.phase, playerWins: match.playerWins, rivalWins: match.rivalWins,
     matchResult: match.result,
+    difficulty: match.bout.difficulty,
     feedback: feedback && FEEDBACK[feedback.role][feedback.kind],
     feedbackKind: feedback?.kind,
     cue: rival.pose === 'punch' ? 'Basalt is winding up' : rival.pose === 'block' ? 'Basalt is guarding' : '',
@@ -195,9 +196,14 @@ export default function Arena() {
     input.current = new Set(sources.current.values());
   }
 
+  function chooseDifficulty(event) {
+    match.current = newMatch(event.target.value);
+    setStatus(statusOf(match.current));
+  }
+
   function start() {
     sound.enable();
-    if (match.current.phase === 'complete') match.current = newMatch();
+    if (match.current.phase === 'complete') match.current = newMatch(match.current.bout.difficulty);
     sources.current.clear();
     input.current.clear();
     startRound(match.current);
@@ -263,6 +269,7 @@ export default function Arena() {
         <label>Sports Boy · {status.playerWins} {status.playerWins === 1 ? 'win' : 'wins'} <progress max="100" value={status.player} /></label>
         <div className="arena-clock">
           <span>Round {status.round} / {MAX_ROUNDS}</span>
+          <span>{DIFFICULTIES[status.difficulty].label}</span>
           <strong aria-label="Seconds remaining">{status.seconds}</strong>
         </div>
         <label>Basalt · {status.rivalWins} {status.rivalWins === 1 ? 'win' : 'wins'} <progress max="100" value={status.rival} /></label>
@@ -279,6 +286,16 @@ export default function Arena() {
           <p>{status.phase === 'ready'
             ? 'Win two rounds, or lead after three.'
             : `Match score: ${status.playerWins}–${status.rivalWins}`}</p>
+          {status.phase === 'ready' && (
+            <label className="arena-difficulty">
+              Difficulty
+              <select value={status.difficulty} onChange={chooseDifficulty}>
+                <option value="standard">Standard</option>
+                <option value="practice">Practice</option>
+              </select>
+              {status.difficulty === 'practice' && <span>Slower punches, lighter hits, and no guard from Basalt.</span>}
+            </label>
+          )}
           <button type="button" onClick={start}>
             {status.phase === 'complete' ? 'Rematch' : status.phase === 'between' ? 'Next round' : 'Start match'}
           </button>

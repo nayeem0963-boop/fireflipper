@@ -2,14 +2,14 @@ import { newBout, stepBout } from './bout.js';
 
 export const MAX_ROUNDS = 3;
 
-export function newMatch() {
-  return { round: 1, playerWins: 0, rivalWins: 0, phase: 'ready', bout: newBout(), result: null };
+export function newMatch(difficulty = 'standard') {
+  return { round: 1, playerWins: 0, rivalWins: 0, phase: 'ready', bout: newBout(difficulty), result: null };
 }
 
 export function startRound(match) {
   if (match.phase === 'between') {
     match.round++;
-    match.bout = newBout();
+    match.bout = newBout(match.bout.difficulty);
   } else if (match.phase !== 'ready') {
     return;
   }

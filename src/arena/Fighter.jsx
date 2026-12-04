@@ -3,6 +3,7 @@ import { useFrame, useLoader } from '@react-three/fiber';
 import { AnimationMixer, LoopOnce } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import { DIFFICULTIES } from './bout.js';
 
 const clips = {
   idle: 'Fight_Idle', step: 'Strafe_In_Place', punch: 'Punch', recover: 'Punch',
@@ -38,7 +39,10 @@ export default function Fighter({ match, role, asset, facing }) {
     const next = state.actions[clips[fighter.pose]];
     if (state.active !== next || fighter !== state.fighter || (fighter.pose === 'punch' && state.pose === 'recover')) {
       if (state.active !== next) state.active?.fadeOut(0.08);
-      next.reset().fadeIn(0.08).play();
+      const difficulty = match.current.bout.difficulty;
+      const pace = role === 'rival' && fighter.pose === 'punch'
+        ? DIFFICULTIES.standard.windup / DIFFICULTIES[difficulty].windup : 1;
+      next.reset().setEffectiveTimeScale(pace).fadeIn(0.08).play();
       state.active = next;
     }
     state.fighter = fighter;

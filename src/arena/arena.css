@@ -55,3 +55,13 @@
   .arena-header h1 { line-height: 1.2; }
   .arena-header-actions a { font-size: 12px; padding-inline: 6px; }
 }
+
+.arena-difficulty {
+  display: grid; justify-items: center; gap: 5px;
+  margin: 0 auto 12px; font-size: 14px;
+}
+.arena-difficulty select {
+  min-height: 44px; padding: 4px 10px; border: 1px solid #b98b75; border-radius: 6px;
+  background: #35273c; color: inherit; font: inherit;
+}
+.arena-difficulty span { max-width: 240px; color: #e6cdbb; font-size: 12px; }

@@ -81,3 +81,20 @@ test('three unresolved rounds end in a drawn match', () => {
   assert.equal(match.phase, 'complete');
   assert.equal(match.result, 'Match drawn');
 });
+
+test('Practice gives a longer wind-up and less damage, and persists into round two', () => {
+  const match = newMatch('practice');
+  startRound(match);
+  match.bout.rival.x = -0.75;
+  match.bout.rivalDelay = 0;
+  steps(match.bout, 18);
+  assert.equal(match.bout.player.health, 100);
+  assert.equal(match.bout.rival.pose, 'punch');
+  steps(match.bout, 16);
+  assert.equal(match.bout.player.health, 91);
+  match.bout.rival.health = 0;
+  stepMatch(match, {});
+  startRound(match);
+  assert.equal(match.round, 2);
+  assert.equal(match.bout.difficulty, 'practice');
+});
