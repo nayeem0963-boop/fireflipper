@@ -7,6 +7,7 @@ import { downloadRecording, primeCapture, recorderType, recordingSink } from './
 import './teaser.css';
 
 const initialSettings={duration:60,format:'landscape',resolution:1080};
+const verticalPreset={duration:30,format:'portrait',resolution:720};
 
 function clock(seconds) {
   const whole=Math.floor(seconds);
@@ -48,7 +49,7 @@ export default function Teaser() {
     try {
       showcase=createShowcase(canvas.current);
       showcase.resize(initialSettings.format,initialSettings.resolution);
-      const active={showcase,audio,frame:0,time:0,phase:'idle',capture:null};
+      const active={showcase,audio,frame:0,time:0,phase:'idle',capture:null,recordAttempt:null};
       session.current=active;
       showcase.ready.then(()=>{
         if(!live) return;
@@ -104,7 +105,7 @@ export default function Teaser() {
       active.time=Math.min(offset+(now-start)/1000,length);
       active.showcase.render(active.time);
       active.audio.tick(active.time,active.showcase.audioPosition);
-      if(!record && (active.time-lastReport>=.08 || active.time===length)) {
+      if(active.time-lastReport>=(record ? .25 : .08) || active.time===length) {
         lastReport=active.time;
         setTime(active.time);
       }
@@ -177,6 +178,17 @@ export default function Teaser() {
     if(muted) void active.audio.unlock();
   }
 
+  function cancelRecording() {
+    const active=session.current;
+    if(!active || active.phase!=='recording') return;
+    if(active.capture) {
+      active.capture.fail();
+    } else {
+      active.recordAttempt=null;
+      changePhase(active,'idle');
+    }
+  }
+
   async function record() {
     const active=session.current;
     if(!ready || !active || !type || active.phase==='recording') return;
@@ -184,15 +196,20 @@ export default function Teaser() {
     setError('');
     changePhase(active,'recording');
     seek(active,0);
-    const [sink,withAudio]=await Promise.all([recordingSink(),muted ? false : active.audio.unlock()]);
-    if(session.current!==active) {
-      await sink.dispose();
-      return;
-    }
+    const attempt={};
+    active.recordAttempt=attempt;
+    let sink;
     let stream;
     let capture;
     let releaseAudio;
     try {
+      let withAudio;
+      [sink,withAudio]=await Promise.all([recordingSink(),muted ? false : active.audio.unlock()]);
+      if(session.current!==active || active.recordAttempt!==attempt) {
+        await sink.dispose();
+        return;
+      }
+      if(document.hidden) throw new Error('Keep the showcase tab visible while recording.');
       stream=canvas.current.captureStream(60);
       if(withAudio) releaseAudio=active.audio.connectRecording(stream);
       const hasAudio=stream.getAudioTracks().length>0;
@@ -208,7 +225,7 @@ export default function Teaser() {
           capture.cancelled=true;
           cancelAnimationFrame(active.frame);
           active.audio.stop();
-          setError(issue.message);
+          if(issue) setError(issue.message);
           if(recorder.state!=='inactive') recorder.stop();
         },
       };
@@ -230,6 +247,7 @@ export default function Teaser() {
           if(!downloaded) await sink.dispose();
           if(session.current===active) {
             active.capture=null;
+            active.recordAttempt=null;
             setTime(active.time);
             changePhase(active,'idle');
           }
@@ -245,9 +263,10 @@ export default function Teaser() {
       }
       releaseAudio?.();
       stream?.getTracks().forEach((track)=>track.stop());
-      await sink.dispose();
-      if(session.current!==active) return;
+      await sink?.dispose();
+      if(session.current!==active || active.recordAttempt!==attempt) return;
       active.capture=null;
+      active.recordAttempt=null;
       setError(`Could not record. ${issue.message}`);
       changePhase(active,'idle');
     }
@@ -259,9 +278,23 @@ export default function Teaser() {
   return (
     <main className={`teaser teaser--${settings.format}`}>
       <canvas ref={canvas} className="teaser-film" aria-label="Fireflipper showcase, Sports Boy versus Aisha" />
-      {phase!=='recording' && (
+      {phase==='recording' ? (
+        <section className="teaser-panel teaser-recording" aria-label="Recording controls">
+          <p role="status">{time>=settings.duration ? 'Finishing export…' : 'Recording teaser'}</p>
+          <progress aria-label="Recording progress" max={settings.duration} value={time} />
+          <div>
+            <output>{clock(time)} / {clock(settings.duration)}</output>
+            <button type="button" onClick={cancelRecording} disabled={session.current?.capture?.cancelled}>
+              Cancel recording
+            </button>
+          </div>
+        </section>
+      ) : (
         <details className="teaser-panel" open>
           <summary>Showcase controls</summary>
+          <div>
+            <button type="button" disabled={!ready} onClick={()=>configure(verticalPreset)}>30s vertical preset</button>
+          </div>
           <div className="teaser-settings">
             <label>Duration
               <select disabled={!ready} value={settings.duration} onChange={(event)=>configure({duration:Number(event.target.value)})}>

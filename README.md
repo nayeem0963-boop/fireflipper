@@ -19,7 +19,7 @@ Walk to the market when a delivery is finished or inactive, then select **Enter 
 
 ## Cinematic showcase
 
-Open `/teaser` directly or select **Cinematic teaser** from the arena header. The showcase plays Sports Boy versus Aisha in 30-, 45-, or 60-second cuts. Use the scrubber to preview any act, or choose **Record** to download a HUD-free MP4 or WebM at 720p or 1080p in landscape or portrait. Keep the tab visible during capture.
+Open `/teaser` directly or select **Cinematic teaser** from the arena header. The showcase plays Sports Boy versus Aisha in 30-, 45-, or 60-second cuts. Use the scrubber to preview any act, or choose **Record** to download a HUD-free MP4 or WebM at 720p or 1080p in landscape or portrait. Use **30s vertical preset** to set 30 seconds, 9:16, and 720p together. Recording shows its progress and can be cancelled without a download. Keep the tab visible during capture.
 
 ## Verify
 
