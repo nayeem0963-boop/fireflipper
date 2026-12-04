@@ -12,6 +12,11 @@ const keys = {
   KeyJ: 'punch', KeyK: 'guard',
 };
 
+const FIGHTERS = {
+  'sports-boy': { label: 'Sports Boy', color: '#3da6a1' },
+  aisha: { label: 'Aisha', color: '#6e99d1' },
+};
+
 const FEEDBACK = {
   player: { hit: 'Your punch landed', block: 'Basalt blocked', miss: 'Out of range' },
   rival: { hit: 'Basalt landed a punch', block: 'You blocked', miss: 'Basalt missed' },
@@ -179,6 +184,8 @@ export default function Arena() {
   const input = useRef(new Set());
   const sources = useRef(new Map());
   const [status, setStatus] = useState(() => statusOf(match.current));
+  const [playerAsset, setPlayerAsset] = useState('sports-boy');
+  const player = FIGHTERS[playerAsset];
   const [muted, setMuted] = useState(readArenaMute);
   const [sound] = useState(() => createArenaAudio(muted));
 
@@ -246,13 +253,13 @@ export default function Arena() {
         <Scenery />
         <Impact match={match} />
         <MatchLoop match={match} input={input} sound={sound} onStatus={setStatus} />
-        <ModelFallback fallback={(
+        <ModelFallback key={playerAsset} fallback={(
           <>
-            <Placeholder match={match} role="player" color="#3da6a1" />
+            <Placeholder match={match} role="player" color={player.color} />
             <Placeholder match={match} role="rival" color="#b86f58" />
           </>
         )}>
-          <Fighter match={match} role="player" asset="sports-boy" facing={Math.PI / 2} />
+          <Fighter match={match} role="player" asset={playerAsset} facing={Math.PI / 2} />
           <Fighter match={match} role="rival" asset="basalt" facing={-Math.PI / 2} />
         </ModelFallback>
       </Canvas>
@@ -266,7 +273,7 @@ export default function Arena() {
         </div>
       </header>
       <div className="arena-score">
-        <label>Sports Boy · {status.playerWins} {status.playerWins === 1 ? 'win' : 'wins'} <progress max="100" value={status.player} /></label>
+        <label>{player.label} · {status.playerWins} {status.playerWins === 1 ? 'win' : 'wins'} <progress max="100" value={status.player} /></label>
         <div className="arena-clock">
           <span>Round {status.round} / {MAX_ROUNDS}</span>
           <span>{DIFFICULTIES[status.difficulty].label}</span>
@@ -282,19 +289,33 @@ export default function Arena() {
       )}
       {status.phase !== 'round' && (
         <div className="arena-card" aria-live="polite">
-          <h2>{status.matchResult || status.roundResult || 'Sports Boy vs Basalt'}</h2>
+          <h2>{status.matchResult || status.roundResult || `${player.label} vs Basalt`}</h2>
           <p>{status.phase === 'ready'
             ? 'Win two rounds, or lead after three.'
             : `Match score: ${status.playerWins}–${status.rivalWins}`}</p>
           {status.phase === 'ready' && (
-            <label className="arena-difficulty">
-              Difficulty
-              <select value={status.difficulty} onChange={chooseDifficulty}>
-                <option value="standard">Standard</option>
-                <option value="practice">Practice</option>
-              </select>
-              {status.difficulty === 'practice' && <span>Slower punches, lighter hits, and no guard from Basalt.</span>}
-            </label>
+            <>
+              <div className="arena-options">
+                <label className="arena-difficulty">
+                  Fighter
+                  <select aria-label="Fighter" value={playerAsset} onChange={(event) => setPlayerAsset(event.target.value)}>
+                    {Object.entries(FIGHTERS).map(([id, fighter]) => (
+                      <option key={id} value={id}>{fighter.label}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="arena-difficulty">
+                  Difficulty
+                  <select value={status.difficulty} onChange={chooseDifficulty}>
+                    <option value="standard">Standard</option>
+                    <option value="practice">Practice</option>
+                  </select>
+                </label>
+              </div>
+              {status.difficulty === 'practice' && (
+                <p className="arena-practice-note">Basalt punches more slowly, hits lighter, and leaves his guard open.</p>
+              )}
+            </>
           )}
           <button type="button" onClick={start}>
             {status.phase === 'complete' ? 'Rematch' : status.phase === 'between' ? 'Next round' : 'Start match'}

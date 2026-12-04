@@ -65,3 +65,7 @@
   background: #35273c; color: inherit; font: inherit;
 }
 .arena-difficulty span { max-width: 240px; color: #e6cdbb; font-size: 12px; }
+
+.arena-options { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 14px; }
+.arena-options .arena-difficulty { margin-inline: 0; }
+.arena-card .arena-practice-note { max-width: 250px; font-size: 12px; color: #e6cdbb; }
