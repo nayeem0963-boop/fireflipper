@@ -9,7 +9,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test:city": "node --test scripts/city-test.mjs",
-    "test": "node --test scripts/city-test.mjs"
+    "test": "node --test scripts/city-test.mjs scripts/arena-test.mjs"
   },
   "dependencies": {
     "@react-three/fiber": "^9.8.2",

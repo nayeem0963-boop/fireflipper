@@ -86,6 +86,7 @@ export default function CityGame() {
       <CityScene simulation={simulation} input={input} onStatus={setStatus} stage={status.stage} />
       <header className="city-header">
         <h1>Fire Flipper City</h1>
+        {status.nearArena && !objective && <a href="/arena">Enter arena</a>}
       </header>
       <aside className="city-instructions" aria-label="Controls">
         <p className="city-keyboard">WASD / arrows to move · E to interact · Space to brake · R to reset</p>

@@ -85,7 +85,9 @@ function Actors({ simulation, input, onStatus, stage }) {
       ? Math.atan2(objective.x - follow.x, follow.z - objective.z) - view.angle
       : 0;
     const direction = Math.round(bearing * 12 / Math.PI) * 15;
+    const arena = COURIER_OBJECTIVES.deliver;
     const status = {
+      nearArena: !driving && Math.hypot(player.x - arena.x, player.z - arena.z) <= 5,
       driving,
       near: !driving && nearCar(state),
       speed: driving ? Math.round(Math.abs(car.speed) * 3.6) : 0,
@@ -94,7 +96,7 @@ function Actors({ simulation, input, onStatus, stage }) {
       prompt,
       direction,
     };
-    const signature = `${status.driving}|${status.near}|${status.speed}|${status.notice}|${status.stage}|${prompt?.distance}|${prompt?.action}|${direction}`;
+    const signature = `${status.driving}|${status.near}|${status.nearArena}|${status.speed}|${status.notice}|${status.stage}|${prompt?.distance}|${prompt?.action}|${direction}`;
     if (signature !== view.last) {
       view.last = signature;
       onStatus(status);

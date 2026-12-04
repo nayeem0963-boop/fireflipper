@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { newBout, stepBout } from '../src/arena/bout.js';
+
+function steps(bout, count, controls = {}) {
+  for (let i = 0; i < count; i++) stepBout(bout, { direction: 0, punch: false, guard: false, ...controls });
+}
+
+test('arcade strikes resolve once per punch and require range', () => {
+  const bout = newBout();
+  steps(bout, 1, { punch: true });
+  steps(bout, 17);
+  assert.equal(bout.rival.health, 100);
+  const close = newBout();
+  close.rival.x = -0.75;
+  close.rivalDelay = 90;
+  close.clock = 45 * 60 + 20;
+  steps(close, 1, { punch: true });
+  steps(close, 18);
+  assert.equal(close.rival.health, 84);
+  steps(close, 8);
+  assert.equal(close.rival.health, 84);
+});
+
+test('holding guard reduces a rival hit', () => {
+  const bout = newBout();
+  bout.rival.x = -0.75;
+  bout.rivalDelay = 0;
+  steps(bout, 20, { guard: true });
+  assert.equal(bout.player.health, 97);
+});
+
+test('round ends on timeout or knockout, and rematch resets state', () => {
+  const timeout = newBout();
+  timeout.clock = 1;
+  steps(timeout, 2);
+  assert.equal(timeout.result, 'Draw');
+  assert.equal(timeout.clock, 0);
+  const finish = newBout();
+  finish.rival.health = 1;
+  finish.rival.x = -0.8;
+  finish.player.pose = 'punch';
+  finish.player.ticks = 1;
+  steps(finish, 1);
+  assert.equal(finish.result, 'You win');
+  assert.equal(finish.rival.pose, 'down');
+  assert.equal(newBout().rival.health, 100);
+});

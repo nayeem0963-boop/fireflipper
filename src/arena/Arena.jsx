@@ -1,0 +1,222 @@
+import { useEffect, useRef, useState } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import ModelFallback from '../city/ModelFallback.jsx';
+import Fighter from './Fighter.jsx';
+import { BOUT_STEP, newBout, stepBout } from './bout.js';
+import './arena.css';
+
+const keys = {
+  KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
+  KeyJ: 'punch', KeyK: 'guard',
+};
+
+function statusOf({ player, rival, clock, result }) {
+  return {
+    player: player.health, rival: rival.health, seconds: Math.ceil(clock / 60), result,
+    cue: rival.pose === 'punch' ? 'Basalt is winding up' : rival.pose === 'block' ? 'Basalt is guarding' : '',
+  };
+}
+
+function MatchLoop({ bout, input, onStatus }) {
+  const elapsed = useRef(0);
+  const last = useRef('');
+  useFrame((_, delta) => {
+    elapsed.current += Math.min(delta, 0.08);
+    const held = input.current;
+    const direction = Number(held.has('right')) - Number(held.has('left'));
+    while (elapsed.current >= BOUT_STEP) {
+      stepBout(bout.current, { direction, punch: held.has('punch'), guard: held.has('guard') });
+      elapsed.current -= BOUT_STEP;
+    }
+    const status = statusOf(bout.current);
+    const signature = JSON.stringify(status);
+    if (last.current !== signature) {
+      last.current = signature;
+      onStatus(status);
+    }
+  }, -1);
+  return null;
+}
+
+function Placeholder({ bout, role, color }) {
+  const model = useRef(null);
+  useFrame(() => {
+    const fighter = bout.current[role];
+    model.current.position.x = fighter.x;
+    model.current.rotation.z = fighter.pose === 'down' ? Math.PI / 2 : 0;
+  });
+  return (
+    <group ref={model} position-y={0.85}>
+      <mesh>
+        <capsuleGeometry args={[0.26, 0.9, 4, 8]} />
+        <meshStandardMaterial color={color} />
+      </mesh>
+    </group>
+  );
+}
+
+function Framing() {
+  const { camera, size } = useThree();
+  useEffect(() => {
+    camera.zoom = Math.min(size.width / 11, size.height / 6.3);
+    camera.lookAt(0, 1.15, 0);
+    camera.updateProjectionMatrix();
+  }, [camera, size.width, size.height]);
+  return null;
+}
+
+function Scenery() {
+  return (
+    <>
+      <mesh rotation-x={-Math.PI / 2}>
+        <planeGeometry args={[34, 19]} />
+        <meshStandardMaterial color="#9d7163" />
+      </mesh>
+      <mesh position={[0, 0.006, 0]} rotation-x={-Math.PI / 2}>
+        <planeGeometry args={[8.9, 2.9]} />
+        <meshStandardMaterial color="#c28d70" />
+      </mesh>
+      {[-5.1, 0, 5.1].map((x, index) => (
+        <group position={[x, 0, -3.4]} key={x}>
+          <mesh position={[0, 1.65, -0.58]}>
+            <boxGeometry args={[4.85, 3.3, 0.28]} />
+            <meshStandardMaterial color={['#855668', '#9d6258', '#876070'][index]} />
+          </mesh>
+          <mesh position={[0, 0.71, 0.48]}>
+            <boxGeometry args={[2.48, 1.42, 0.76]} />
+            <meshStandardMaterial color="#583f4c" />
+          </mesh>
+          {[-0.98, -0.49, 0, 0.49, 0.98].map((stripe, i) => (
+            <mesh key={stripe} position={[stripe, 2.46, 0.38]} rotation-x={-0.17}>
+              <boxGeometry args={[0.495, 0.12, 1.9]} />
+              <meshStandardMaterial color={i % 2 ? '#e8bb84' : ['#b65066', '#558579', '#b95165'][index]} />
+            </mesh>
+          ))}
+          <mesh position={[0, 2.18, 1.24]}>
+            <sphereGeometry args={[0.135, 10, 6]} />
+            <meshBasicMaterial color="#ffd297" />
+          </mesh>
+        </group>
+      ))}
+    </>
+  );
+}
+
+function Control({ label, action, setHeld }) {
+  return (
+    <button type="button"
+      onPointerDown={(event) => {
+        event.currentTarget.setPointerCapture(event.pointerId);
+        setHeld(action, true, event.pointerId);
+      }}
+      onPointerUp={(event) => setHeld(action, false, event.pointerId)}
+      onPointerCancel={(event) => setHeld(action, false, event.pointerId)}
+      onLostPointerCapture={(event) => setHeld(action, false, event.pointerId)}
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        setHeld(action, true, event.key);
+      }}
+      onKeyUp={(event) => setHeld(action, false, event.key)}
+      onBlur={() => {
+        setHeld(action, false, 'Enter');
+        setHeld(action, false, ' ');
+      }}>
+      {label}
+    </button>
+  );
+}
+
+export default function Arena() {
+  const bout = useRef(newBout());
+  const input = useRef(new Set());
+  const sources = useRef(new Map());
+  const [status, setStatus] = useState(() => statusOf(bout.current));
+  const [started, setStarted] = useState(false);
+
+  function setHeld(action, down, key) {
+    if (down) sources.current.set(key, action);
+    else sources.current.delete(key);
+    input.current = new Set(sources.current.values());
+  }
+
+  function start() {
+    bout.current = newBout();
+    sources.current.clear();
+    input.current.clear();
+    setStatus(statusOf(bout.current));
+    setStarted(true);
+  }
+
+  useEffect(() => {
+    document.title = 'Lantern Market Arena | Fire Flipper City';
+    const down = (event) => {
+      if (!keys[event.code] || event.ctrlKey || event.metaKey || event.altKey) return;
+      event.preventDefault();
+      setHeld(keys[event.code], true, event.code);
+    };
+    const up = (event) => setHeld(keys[event.code], false, event.code);
+    const clear = () => {
+      sources.current.clear();
+      input.current.clear();
+    };
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    window.addEventListener('blur', clear);
+    document.addEventListener('visibilitychange', clear);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', clear);
+      document.removeEventListener('visibilitychange', clear);
+    };
+  }, []);
+
+  return (
+    <main className="arena">
+      <Canvas orthographic camera={{ position: [0, 3, 9], near: 0.1, far: 50 }} dpr={[0.8, 1.25]}
+        fallback={<p>Lantern Market Arena needs WebGL.</p>}>
+        <Framing />
+        <color attach="background" args={['#554159']} />
+        <hemisphereLight args={['#ffdfc4', '#856c9b', 2.4]} />
+        <directionalLight position={[-3, 6, 5]} color="#ffc590" intensity={2} />
+        <Scenery />
+        {started && <MatchLoop bout={bout} input={input} onStatus={setStatus} />}
+        <ModelFallback fallback={(
+          <>
+            <Placeholder bout={bout} role="player" color="#3da6a1" />
+            <Placeholder bout={bout} role="rival" color="#b86f58" />
+          </>
+        )}>
+          <Fighter bout={bout} role="player" asset="sports-boy" facing={Math.PI / 2} />
+          <Fighter bout={bout} role="rival" asset="basalt" facing={-Math.PI / 2} />
+        </ModelFallback>
+      </Canvas>
+      <header className="arena-header">
+        <h1>Lantern Market Arena</h1>
+        <a href="/city">Back to City</a>
+      </header>
+      <div className="arena-score">
+        <label>Sports Boy <progress max="100" value={status.player} /></label>
+        <strong aria-label="Seconds remaining">{status.seconds}</strong>
+        <label>Basalt <progress max="100" value={status.rival} /></label>
+      </div>
+      {started && !status.result && <p className="arena-cue">{status.cue}</p>}
+      {(!started || status.result) && (
+        <div className="arena-card" aria-live="polite">
+          <h2>{status.result || 'Sports Boy vs Basalt'}</h2>
+          <button type="button" onClick={start}>{status.result ? 'Rematch' : 'Start bout'}</button>
+        </div>
+      )}
+      <footer className="arena-controls" aria-label="Fight controls">
+        <p>Move with A / D or arrows · J punch · K guard</p>
+        <div>
+          <Control label="◀ Left" action="left" setHeld={setHeld} />
+          <Control label="Right ▶" action="right" setHeld={setHeld} />
+          <Control label="Punch" action="punch" setHeld={setHeld} />
+          <Control label="Guard" action="guard" setHeld={setHeld} />
+        </div>
+      </footer>
+    </main>
+  );
+}

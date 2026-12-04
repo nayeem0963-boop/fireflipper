@@ -13,6 +13,10 @@ npm run dev
 
 Open the local URL printed by Vite. The game is available at both `/` and `/city`. To test on a phone on the same network, use `npm run dev -- --host` and open the network URL.
 
+## Lantern Market Arena
+
+Walk to the market when a delivery is finished or inactive, then select **Enter arena**. You can also open `/arena` directly. Play as Sports Boy against Basalt in a 45-second bout. Move with A/D or the arrow keys, hold J to punch, and hold K to guard. Touch controls are shown on screen.
+
 ## Verify
 
 ```sh

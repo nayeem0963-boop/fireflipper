@@ -157,6 +157,8 @@ export function District({ stage }) {
         position={[3.5, 0.026, -15]} rotation={[-Math.PI / 2, 0, 0]} color="#584352" />
       <DistrictSign label="BEACON GATE" width={5.7} height={0.55}
         position={[0, 7.05, -29.05]} rotation={[0, 0, 0]} color="#79454d" />
+      <DistrictSign label="ARENA" width={1.75} height={0.42}
+        position={[10.48, 2.09, -14.67]} rotation={[0, -Math.PI / 2, 0]} color="#793d54" />
       <Parcel stage={stage} />
       <mesh position={[0, 8.65, -30]} rotation={[0, 0, Math.PI / 4]}>
         <octahedronGeometry args={[1.3]} />
