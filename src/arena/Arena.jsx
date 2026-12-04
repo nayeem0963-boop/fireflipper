@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import ModelFallback from '../city/ModelFallback.jsx';
 import Fighter from './Fighter.jsx';
-import { BOUT_STEP, FEEDBACK_TICKS } from './bout.js';
+import { BOUT_STEP, DIFFICULTIES, FEEDBACK_TICKS } from './bout.js';
 import { MAX_ROUNDS, newMatch, startRound, stepMatch } from './match.js';
 import { createArenaAudio, readArenaMute, saveArenaMute } from './audio.js';
 import './arena.css';
@@ -10,6 +10,11 @@ import './arena.css';
 const keys = {
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
   KeyJ: 'punch', KeyK: 'guard',
+};
+
+const FIGHTERS = {
+  'sports-boy': { label: 'Sports Boy', color: '#3da6a1' },
+  aisha: { label: 'Aisha', color: '#6e99d1' },
 };
 
 const FEEDBACK = {
@@ -30,6 +35,7 @@ function statusOf(match) {
     player: player.health, rival: rival.health, seconds: Math.ceil(clock / 60), roundResult,
     round: match.round, phase: match.phase, playerWins: match.playerWins, rivalWins: match.rivalWins,
     matchResult: match.result,
+    difficulty: match.bout.difficulty,
     feedback: feedback && FEEDBACK[feedback.role][feedback.kind],
     feedbackKind: feedback?.kind,
     cue: rival.pose === 'punch' ? 'Basalt is winding up' : rival.pose === 'block' ? 'Basalt is guarding' : '',
@@ -178,6 +184,8 @@ export default function Arena() {
   const input = useRef(new Set());
   const sources = useRef(new Map());
   const [status, setStatus] = useState(() => statusOf(match.current));
+  const [playerAsset, setPlayerAsset] = useState('sports-boy');
+  const player = FIGHTERS[playerAsset];
   const [muted, setMuted] = useState(readArenaMute);
   const [sound] = useState(() => createArenaAudio(muted));
 
@@ -195,9 +203,14 @@ export default function Arena() {
     input.current = new Set(sources.current.values());
   }
 
+  function chooseDifficulty(event) {
+    match.current = newMatch(event.target.value);
+    setStatus(statusOf(match.current));
+  }
+
   function start() {
     sound.enable();
-    if (match.current.phase === 'complete') match.current = newMatch();
+    if (match.current.phase === 'complete') match.current = newMatch(match.current.bout.difficulty);
     sources.current.clear();
     input.current.clear();
     startRound(match.current);
@@ -240,13 +253,13 @@ export default function Arena() {
         <Scenery />
         <Impact match={match} />
         <MatchLoop match={match} input={input} sound={sound} onStatus={setStatus} />
-        <ModelFallback fallback={(
+        <ModelFallback key={playerAsset} fallback={(
           <>
-            <Placeholder match={match} role="player" color="#3da6a1" />
+            <Placeholder match={match} role="player" color={player.color} />
             <Placeholder match={match} role="rival" color="#b86f58" />
           </>
         )}>
-          <Fighter match={match} role="player" asset="sports-boy" facing={Math.PI / 2} />
+          <Fighter match={match} role="player" asset={playerAsset} facing={Math.PI / 2} />
           <Fighter match={match} role="rival" asset="basalt" facing={-Math.PI / 2} />
         </ModelFallback>
       </Canvas>
@@ -257,13 +270,14 @@ export default function Arena() {
             {muted ? 'Sound off' : 'Sound on'}
           </button>
           <a href="/teaser">Cinematic teaser</a>
-        <a href="/city">Back to City</a>
+          <a href="/city">Back to City</a>
         </div>
       </header>
       <div className="arena-score">
-        <label>Sports Boy · {status.playerWins} {status.playerWins === 1 ? 'win' : 'wins'} <progress max="100" value={status.player} /></label>
+        <label>{player.label} · {status.playerWins} {status.playerWins === 1 ? 'win' : 'wins'} <progress max="100" value={status.player} /></label>
         <div className="arena-clock">
           <span>Round {status.round} / {MAX_ROUNDS}</span>
+          <span>{DIFFICULTIES[status.difficulty].label}</span>
           <strong aria-label="Seconds remaining">{status.seconds}</strong>
         </div>
         <label>Basalt · {status.rivalWins} {status.rivalWins === 1 ? 'win' : 'wins'} <progress max="100" value={status.rival} /></label>
@@ -276,10 +290,34 @@ export default function Arena() {
       )}
       {status.phase !== 'round' && (
         <div className="arena-card" aria-live="polite">
-          <h2>{status.matchResult || status.roundResult || 'Sports Boy vs Basalt'}</h2>
+          <h2>{status.matchResult || status.roundResult || `${player.label} vs Basalt`}</h2>
           <p>{status.phase === 'ready'
             ? 'Win two rounds, or lead after three.'
             : `Match score: ${status.playerWins}–${status.rivalWins}`}</p>
+          {status.phase === 'ready' && (
+            <>
+              <div className="arena-options">
+                <label className="arena-difficulty">
+                  Fighter
+                  <select aria-label="Fighter" value={playerAsset} onChange={(event) => setPlayerAsset(event.target.value)}>
+                    {Object.entries(FIGHTERS).map(([id, fighter]) => (
+                      <option key={id} value={id}>{fighter.label}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="arena-difficulty">
+                  Difficulty
+                  <select value={status.difficulty} onChange={chooseDifficulty}>
+                    <option value="standard">Standard</option>
+                    <option value="practice">Practice</option>
+                  </select>
+                </label>
+              </div>
+              {status.difficulty === 'practice' && (
+                <p className="arena-practice-note">Basalt punches more slowly, hits lighter, and leaves his guard open.</p>
+              )}
+            </>
+          )}
           <button type="button" onClick={start}>
             {status.phase === 'complete' ? 'Rematch' : status.phase === 'between' ? 'Next round' : 'Start match'}
           </button>
@@ -297,4 +335,3 @@ export default function Arena() {
     </main>
   );
 }
-

@@ -114,4 +114,3 @@ export function createEffects(scene) {
     }
   };
 }
-

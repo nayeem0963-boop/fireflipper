@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createShowcase } from './showcase.js';
+import { createTeaserAudio } from './audio.js';
 import { clamp, createCut, DURATIONS, sampleCut } from './timeline.js';
 import { downloadRecording, primeCapture, recorderType, recordingSink } from './capture.js';
 import './teaser.css';
@@ -13,6 +14,7 @@ function clock(seconds) {
 
 function releaseCapture(capture) {
   capture.releasePreview?.();
+  capture.releaseAudio?.();
   capture.stream.getTracks().forEach((track)=>track.stop());
 }
 
@@ -24,13 +26,17 @@ export default function Teaser() {
   const [phase,setPhase]=useState('idle');
   const [time,setTime]=useState(0);
   const [error,setError]=useState('');
-  const type=recorderType();
+  const [muted,setMuted]=useState(false);
+  const [audioAvailable,setAudioAvailable]=useState(true);
+  const type=recorderType(audioAvailable && !muted);
 
   useEffect(()=>{
     let live=true;
     const previousTitle=document.title;
     document.title='Fireflipper | Street Fight Showcase';
     let showcase;
+    const audio=createTeaserAudio();
+    setAudioAvailable(audio.supported);
     function visible() {
       const active=session.current;
       if(document.hidden && active?.capture) {
@@ -41,7 +47,7 @@ export default function Teaser() {
     try {
       showcase=createShowcase(canvas.current);
       showcase.resize(initialSettings.format,initialSettings.resolution);
-      const active={showcase,frame:0,time:0,phase:'idle',capture:null};
+      const active={showcase,audio,frame:0,time:0,phase:'idle',capture:null};
       session.current=active;
       showcase.ready.then(()=>{
         if(!live) return;
@@ -69,6 +75,7 @@ export default function Teaser() {
           void capture.sink.dispose();
         }
       }
+      audio.dispose();
       showcase?.dispose();
     };
   },[]);
@@ -79,6 +86,7 @@ export default function Teaser() {
   }
 
   function seek(active,next) {
+    active.audio.stop();
     active.time=next;
     active.showcase.render(next);
     setTime(next);
@@ -87,12 +95,14 @@ export default function Teaser() {
   function startPlayback(active,length,record=false) {
     cancelAnimationFrame(active.frame);
     const offset=active.time;
+    active.audio.play(createCut(length),offset);
     let start;
     let lastReport=-1;
     function frame(now) {
       if(start===undefined) start=now;
       active.time=Math.min(offset+(now-start)/1000,length);
       active.showcase.render(active.time);
+      active.audio.tick(active.time,active.showcase.audioPosition);
       if(!record && (active.time-lastReport>=.08 || active.time===length)) {
         lastReport=active.time;
         setTime(active.time);
@@ -100,10 +110,12 @@ export default function Teaser() {
       if(active.time<length) {
         active.frame=requestAnimationFrame(frame);
       } else if(record) {
+        active.audio.stop();
         active.frame=requestAnimationFrame(()=>{
           if(active.capture?.recorder.state==='recording') active.capture.recorder.stop();
         });
       } else {
+        active.audio.stop();
         changePhase(active,'idle');
       }
     }
@@ -116,9 +128,11 @@ export default function Teaser() {
     if(!ready || !active) return;
     if(active.phase==='playing') {
       cancelAnimationFrame(active.frame);
+      active.audio.stop();
       setTime(active.time);
       changePhase(active,'paused');
     } else {
+      if(!muted) void active.audio.unlock();
       if(active.time>=settings.duration) seek(active,0);
       startPlayback(active,settings.duration);
     }
@@ -135,6 +149,7 @@ export default function Teaser() {
   function restart() {
     const active=session.current;
     if(!ready || !active) return;
+    if(!muted) void active.audio.unlock();
     seek(active,0);
     startPlayback(active,settings.duration);
   }
@@ -153,6 +168,14 @@ export default function Teaser() {
     seek(active,next.duration===settings.duration ? active.time : active.time/settings.duration*next.duration);
   }
 
+  function toggleMute() {
+    const active=session.current;
+    if(!active) return;
+    active.audio.mute(!muted);
+    setMuted(!muted);
+    if(muted) void active.audio.unlock();
+  }
+
   async function record() {
     const active=session.current;
     if(!ready || !active || !type || active.phase==='recording') return;
@@ -160,25 +183,30 @@ export default function Teaser() {
     setError('');
     changePhase(active,'recording');
     seek(active,0);
-    const sink=await recordingSink();
+    const [sink,withAudio]=await Promise.all([recordingSink(),muted ? false : active.audio.unlock()]);
     if(session.current!==active) {
       await sink.dispose();
       return;
     }
     let stream;
     let capture;
+    let releaseAudio;
     try {
       stream=canvas.current.captureStream(60);
+      if(withAudio) releaseAudio=active.audio.connectRecording(stream);
+      const hasAudio=stream.getAudioTracks().length>0;
       const recorder=new MediaRecorder(stream,{
-        mimeType:type,
+        mimeType:recorderType(hasAudio),
+        ...(hasAudio ? {audioBitsPerSecond:160_000} : {}),
         videoBitsPerSecond:settings.resolution===720 ? 5_200_000 : 5_600_000,
       });
       capture={
-        recorder,stream,sink,cancelled:false,
+        recorder,stream,sink,releaseAudio,cancelled:false,
         fail(issue) {
           if(capture.cancelled) return;
           capture.cancelled=true;
           cancelAnimationFrame(active.frame);
+          active.audio.stop();
           setError(issue.message);
           if(recorder.state!=='inactive') recorder.stop();
         },
@@ -214,6 +242,7 @@ export default function Teaser() {
         capture.cancelled=true;
         if(capture.recorder.state!=='inactive') capture.recorder.stop();
       }
+      releaseAudio?.();
       stream?.getTracks().forEach((track)=>track.stop());
       await sink.dispose();
       if(session.current!==active) return;
@@ -262,6 +291,11 @@ export default function Teaser() {
             <button type="button" disabled={!ready} onClick={togglePlayback}>{playLabel}</button>
             <button type="button" disabled={!ready} onClick={restart}>Restart</button>
             <button type="button" disabled={!ready || !type} onClick={record}>Record {type.includes('mp4') ? 'MP4' : 'WebM'}</button>
+            {audioAvailable && (
+              <button type="button" aria-label="Mute showcase sound" aria-pressed={muted} disabled={!ready} onClick={toggleMute}>
+                {muted ? 'Unmute' : 'Mute'}
+              </button>
+            )}
             <a href="/arena">Back to Arena</a>
           </div>
           {!type && <p>Direct recording is unavailable in this browser.</p>}
@@ -272,4 +306,3 @@ export default function Teaser() {
     </main>
   );
 }
-

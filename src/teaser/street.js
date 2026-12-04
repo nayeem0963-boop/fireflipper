@@ -174,6 +174,3 @@ export function makeStreet(scene, shadowSize) {
     scene.add(pool);
   }
 }
-
-
-

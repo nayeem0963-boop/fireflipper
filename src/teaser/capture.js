@@ -1,10 +1,12 @@
 const MAX_BYTES=64*1024*1024;
 const MAX_QUEUED_BYTES=12*1024*1024;
 
-export function recorderType() {
+export function recorderType(withAudio=false) {
   if(!globalThis.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) return '';
-  return ['video/mp4;codecs=avc1.420034','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm']
-    .find((candidate)=>MediaRecorder.isTypeSupported(candidate)) || '';
+  const candidates=withAudio
+    ? ['video/mp4;codecs=avc1.420034,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']
+    : ['video/mp4;codecs=avc1.420034','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
+  return candidates.find((candidate)=>MediaRecorder.isTypeSupported(candidate)) || '';
 }
 
 async function openSpool() {
