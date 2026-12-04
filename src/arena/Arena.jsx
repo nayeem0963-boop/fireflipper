@@ -256,7 +256,8 @@ export default function Arena() {
           <button type="button" aria-pressed={muted} aria-label="Mute arena sound" onClick={toggleSound}>
             {muted ? 'Sound off' : 'Sound on'}
           </button>
-          <a href="/city">Back to City</a>
+          <a href="/teaser">Cinematic teaser</a>
+        <a href="/city">Back to City</a>
         </div>
       </header>
       <div className="arena-score">
@@ -296,3 +297,4 @@ export default function Arena() {
     </main>
   );
 }
+
