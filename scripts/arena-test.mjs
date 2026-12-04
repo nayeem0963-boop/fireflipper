@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { newBout, stepBout } from '../src/arena/bout.js';
+import { newMatch, startRound, stepMatch } from '../src/arena/match.js';
 
 function steps(bout, count, controls = {}) {
   for (let i = 0; i < count; i++) stepBout(bout, { direction: 0, punch: false, guard: false, ...controls });
@@ -45,4 +46,34 @@ test('round ends on timeout or knockout, and rematch resets state', () => {
   assert.equal(finish.result, 'You win');
   assert.equal(finish.rival.pose, 'down');
   assert.equal(newBout().rival.health, 100);
+});
+
+test('two round wins clinch the match and round breaks restore health', () => {
+  const match = newMatch();
+  startRound(match);
+  match.bout.rival.health = 0;
+  stepMatch(match, {});
+  assert.equal(match.phase, 'between');
+  stepMatch(match, {});
+  assert.equal(match.playerWins, 1);
+  startRound(match);
+  assert.equal(match.round, 2);
+  assert.equal(match.bout.rival.health, 100);
+  match.bout.rival.health = 0;
+  stepMatch(match, {});
+  assert.equal(match.phase, 'complete');
+  assert.equal(match.result, 'You win the match');
+  assert.equal(newMatch().playerWins, 0);
+});
+
+test('three unresolved rounds end in a drawn match', () => {
+  const match = newMatch();
+  for (let round = 1; round <= 3; round++) {
+    startRound(match);
+    assert.equal(match.round, round);
+    match.bout.clock = 1;
+    stepMatch(match, {});
+  }
+  assert.equal(match.phase, 'complete');
+  assert.equal(match.result, 'Match drawn');
 });

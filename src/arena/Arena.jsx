@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import ModelFallback from '../city/ModelFallback.jsx';
 import Fighter from './Fighter.jsx';
-import { BOUT_STEP, newBout, stepBout } from './bout.js';
+import { BOUT_STEP } from './bout.js';
+import { MAX_ROUNDS, newMatch, startRound, stepMatch } from './match.js';
 import './arena.css';
 
 const keys = {
@@ -10,14 +11,17 @@ const keys = {
   KeyJ: 'punch', KeyK: 'guard',
 };
 
-function statusOf({ player, rival, clock, result }) {
+function statusOf(match) {
+  const { player, rival, clock, result: roundResult } = match.bout;
   return {
-    player: player.health, rival: rival.health, seconds: Math.ceil(clock / 60), result,
+    player: player.health, rival: rival.health, seconds: Math.ceil(clock / 60), roundResult,
+    round: match.round, phase: match.phase, playerWins: match.playerWins, rivalWins: match.rivalWins,
+    matchResult: match.result,
     cue: rival.pose === 'punch' ? 'Basalt is winding up' : rival.pose === 'block' ? 'Basalt is guarding' : '',
   };
 }
 
-function MatchLoop({ bout, input, onStatus }) {
+function MatchLoop({ match, input, onStatus }) {
   const elapsed = useRef(0);
   const last = useRef('');
   useFrame((_, delta) => {
@@ -25,10 +29,10 @@ function MatchLoop({ bout, input, onStatus }) {
     const held = input.current;
     const direction = Number(held.has('right')) - Number(held.has('left'));
     while (elapsed.current >= BOUT_STEP) {
-      stepBout(bout.current, { direction, punch: held.has('punch'), guard: held.has('guard') });
+      stepMatch(match.current, { direction, punch: held.has('punch'), guard: held.has('guard') });
       elapsed.current -= BOUT_STEP;
     }
-    const status = statusOf(bout.current);
+    const status = statusOf(match.current);
     const signature = JSON.stringify(status);
     if (last.current !== signature) {
       last.current = signature;
@@ -38,10 +42,10 @@ function MatchLoop({ bout, input, onStatus }) {
   return null;
 }
 
-function Placeholder({ bout, role, color }) {
+function Placeholder({ match, role, color }) {
   const model = useRef(null);
   useFrame(() => {
-    const fighter = bout.current[role];
+    const fighter = match.current.bout[role];
     model.current.position.x = fighter.x;
     model.current.rotation.z = fighter.pose === 'down' ? Math.PI / 2 : 0;
   });
@@ -128,11 +132,11 @@ function Control({ label, action, setHeld }) {
 }
 
 export default function Arena() {
-  const bout = useRef(newBout());
+  const match = useRef(null);
+  if (!match.current) match.current = newMatch();
   const input = useRef(new Set());
   const sources = useRef(new Map());
-  const [status, setStatus] = useState(() => statusOf(bout.current));
-  const [started, setStarted] = useState(false);
+  const [status, setStatus] = useState(() => statusOf(match.current));
 
   function setHeld(action, down, key) {
     if (down) sources.current.set(key, action);
@@ -141,11 +145,11 @@ export default function Arena() {
   }
 
   function start() {
-    bout.current = newBout();
+    if (match.current.phase === 'complete') match.current = newMatch();
     sources.current.clear();
     input.current.clear();
-    setStatus(statusOf(bout.current));
-    setStarted(true);
+    startRound(match.current);
+    setStatus(statusOf(match.current));
   }
 
   useEffect(() => {
@@ -181,15 +185,15 @@ export default function Arena() {
         <hemisphereLight args={['#ffdfc4', '#856c9b', 2.4]} />
         <directionalLight position={[-3, 6, 5]} color="#ffc590" intensity={2} />
         <Scenery />
-        {started && <MatchLoop bout={bout} input={input} onStatus={setStatus} />}
+        <MatchLoop match={match} input={input} onStatus={setStatus} />
         <ModelFallback fallback={(
           <>
-            <Placeholder bout={bout} role="player" color="#3da6a1" />
-            <Placeholder bout={bout} role="rival" color="#b86f58" />
+            <Placeholder match={match} role="player" color="#3da6a1" />
+            <Placeholder match={match} role="rival" color="#b86f58" />
           </>
         )}>
-          <Fighter bout={bout} role="player" asset="sports-boy" facing={Math.PI / 2} />
-          <Fighter bout={bout} role="rival" asset="basalt" facing={-Math.PI / 2} />
+          <Fighter match={match} role="player" asset="sports-boy" facing={Math.PI / 2} />
+          <Fighter match={match} role="rival" asset="basalt" facing={-Math.PI / 2} />
         </ModelFallback>
       </Canvas>
       <header className="arena-header">
@@ -197,15 +201,23 @@ export default function Arena() {
         <a href="/city">Back to City</a>
       </header>
       <div className="arena-score">
-        <label>Sports Boy <progress max="100" value={status.player} /></label>
-        <strong aria-label="Seconds remaining">{status.seconds}</strong>
-        <label>Basalt <progress max="100" value={status.rival} /></label>
+        <label>Sports Boy · {status.playerWins} {status.playerWins === 1 ? 'win' : 'wins'} <progress max="100" value={status.player} /></label>
+        <div className="arena-clock">
+          <span>Round {status.round} / {MAX_ROUNDS}</span>
+          <strong aria-label="Seconds remaining">{status.seconds}</strong>
+        </div>
+        <label>Basalt · {status.rivalWins} {status.rivalWins === 1 ? 'win' : 'wins'} <progress max="100" value={status.rival} /></label>
       </div>
-      {started && !status.result && <p className="arena-cue">{status.cue}</p>}
-      {(!started || status.result) && (
+      {status.phase === 'round' && <p className="arena-cue">{status.cue}</p>}
+      {status.phase !== 'round' && (
         <div className="arena-card" aria-live="polite">
-          <h2>{status.result || 'Sports Boy vs Basalt'}</h2>
-          <button type="button" onClick={start}>{status.result ? 'Rematch' : 'Start bout'}</button>
+          <h2>{status.matchResult || status.roundResult || 'Sports Boy vs Basalt'}</h2>
+          <p>{status.phase === 'ready'
+            ? 'Win two rounds, or lead after three.'
+            : `Match score: ${status.playerWins}–${status.rivalWins}`}</p>
+          <button type="button" onClick={start}>
+            {status.phase === 'complete' ? 'Rematch' : status.phase === 'between' ? 'Next round' : 'Start match'}
+          </button>
         </div>
       )}
       <footer className="arena-controls" aria-label="Fight controls">

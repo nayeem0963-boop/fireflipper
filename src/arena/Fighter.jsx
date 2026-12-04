@@ -9,7 +9,7 @@ const clips = {
   block: 'Block', hit: 'Hit_Reaction', down: 'Knockdown',
 };
 
-export default function Fighter({ bout, role, asset, facing }) {
+export default function Fighter({ match, role, asset, facing }) {
   const { scene, animations } = useLoader(GLTFLoader, `${import.meta.env.BASE_URL}models/${asset}.glb`);
   const model = useMemo(() => clone(scene), [scene]);
   const mesh = useRef(null);
@@ -31,7 +31,7 @@ export default function Fighter({ bout, role, asset, facing }) {
   }, [animations, model]);
 
   useFrame((_, delta) => {
-    const fighter = bout.current[role];
+    const fighter = match.current.bout[role];
     mesh.current.position.x = fighter.x;
     const state = animation.current;
     if (!state) return;

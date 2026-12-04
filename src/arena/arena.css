@@ -17,6 +17,8 @@
 }
 .arena-score label { display: grid; gap: 3px; font-size: 13px; font-weight: 700; }
 .arena-score label:last-child { text-align: right; }
+.arena-clock { display: grid; justify-items: center; line-height: 1.15; }
+.arena-clock span { font-size: 11px; white-space: nowrap; }
 .arena-score strong { font-size: 24px; }
 .arena-score progress { width: 100%; accent-color: #f6b46f; }
 .arena-score label:last-child progress { accent-color: #ed8293; }
@@ -26,6 +28,7 @@
 }
 .arena-card { top: 50%; left: 50%; transform: translate(-50%, -50%); width: max-content; max-width: calc(100% - 28px); padding: 14px; text-align: center; }
 .arena-card h2 { font-size: clamp(18px, 4vw, 25px); margin: 0 0 10px; }
+.arena-card p { font-size: 14px; margin: 0 0 12px; }
 .arena-controls { inset: auto 12px max(12px, env(safe-area-inset-bottom)); display: grid; justify-items: center; gap: 7px; }
 .arena-controls p { font-size: 13px; padding: 4px 8px; text-align: center; }
 .arena-controls > div { display: flex; gap: 5px; }
