@@ -23,6 +23,7 @@ export function newBout(difficulty = 'standard') {
     difficulty,
     result: null,
     feedback: null,
+    playerHitStreak: 0,
   };
 }
 
@@ -35,6 +36,11 @@ function strike(bout, role, attacker, target) {
     x: target.x,
     at: bout.clock,
   };
+  if (role === 'player') {
+    bout.playerHitStreak = bout.feedback.kind === 'hit' ? bout.playerHitStreak + 1 : 0;
+  } else if (bout.feedback.kind === 'hit') {
+    bout.playerHitStreak = 0;
+  }
   if (!inRange) return;
   const damage = role === 'rival' ? DIFFICULTIES[bout.difficulty].damage : 16;
   target.health = Math.max(0, target.health - (guarded ? 3 : damage));

@@ -40,6 +40,7 @@ function statusOf(match) {
     difficulty: match.bout.difficulty,
     feedback: feedback && FEEDBACK[feedback.role][feedback.kind],
     feedbackKind: feedback?.kind,
+    hitStreak: feedback?.role === 'player' ? match.bout.playerHitStreak : 0,
     cue: rival.pose === 'punch' ? 'Basalt is winding up' : rival.pose === 'block' ? 'Basalt is guarding' : '',
   };
 }
@@ -118,7 +119,7 @@ function Framing() {
   return null;
 }
 
-function Control({ label, action, setHeld }) {
+function Control({ label, shortcut, action, setHeld }) {
   return (
     <button type="button"
       onPointerDown={(event) => {
@@ -138,7 +139,8 @@ function Control({ label, action, setHeld }) {
         setHeld(action, false, 'Enter');
         setHeld(action, false, ' ');
       }}>
-      {label}
+      <span>{label}</span>
+      <kbd aria-hidden="true">{shortcut}</kbd>
     </button>
   );
 }
@@ -185,7 +187,7 @@ export default function Arena() {
   useEffect(() => {
     document.title = 'Lantern Market Arena | Fire Flipper City';
     const down = (event) => {
-      if (!keys[event.code] || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.target instanceof HTMLSelectElement || !keys[event.code] || event.ctrlKey || event.metaKey || event.altKey) return;
       event.preventDefault();
       setHeld(keys[event.code], true, event.code);
     };
@@ -237,25 +239,28 @@ export default function Arena() {
       </header>
       <div className="arena-score">
         <label>{player.label} · {status.playerWins} {status.playerWins === 1 ? 'win' : 'wins'} <progress max="100" value={status.player} /></label>
-        <div className="arena-clock">
+        <div className={`arena-clock${status.phase === 'round' && status.seconds <= 10 ? ' arena-clock--urgent' : ''}`}>
           <span>Round {status.round} / {MAX_ROUNDS}</span>
           <span>{DIFFICULTIES[status.difficulty].label}</span>
-          <strong aria-label="Seconds remaining">{status.seconds}</strong>
+          <strong aria-label="Seconds remaining">{String(status.seconds).padStart(2, '0')}</strong>
         </div>
         <label>Basalt · {status.rivalWins} {status.rivalWins === 1 ? 'win' : 'wins'} <progress max="100" value={status.rival} /></label>
       </div>
       {status.phase === 'round' && (
         <div className="arena-cue">
           {status.cue && <p className="arena-warning">{status.cue}</p>}
-          {status.feedback && <p className={`arena-feedback arena-feedback--${status.feedbackKind}`}>{status.feedback}</p>}
+          {status.feedback && <p className={`arena-feedback arena-feedback--${status.feedbackKind}`}>{status.feedback}{status.hitStreak > 1 && <strong className="arena-streak"> ×{status.hitStreak}</strong>}</p>}
         </div>
       )}
       {status.phase !== 'round' && (
-        <div className="arena-card" aria-live="polite">
-          <h2>{status.matchResult || status.roundResult || `${player.label} vs Basalt`}</h2>
+        <section className={`arena-card arena-card--${status.phase}`} aria-labelledby="arena-card-title">
+          <div className="arena-card-summary" aria-live="polite">
+            <p className="arena-card-kicker">{status.phase === 'ready' ? 'Match setup' : status.phase === 'complete' ? 'Match result' : `Round ${status.round} result`}</p>
+          <h2 id="arena-card-title">{status.matchResult || status.roundResult || `${player.label} vs Basalt`}</h2>
           <p>{status.phase === 'ready'
             ? 'Win two rounds, or lead after three.'
             : `Match score: ${status.playerWins}–${status.rivalWins}`}</p>
+          </div>
           {status.phase === 'ready' && (
             <>
               <div className="arena-options">
@@ -283,17 +288,20 @@ export default function Arena() {
           <button type="button" onClick={start}>
             {status.phase === 'complete' ? 'Rematch' : status.phase === 'between' ? 'Next round' : 'Start match'}
           </button>
-        </div>
+        </section>
       )}
-      <footer className="arena-controls" aria-label="Fight controls">
-        <p>Move with A / D or arrows · J punch · K guard</p>
-        <div>
-          <Control label="◀ Left" action="left" setHeld={setHeld} />
-          <Control label="Right ▶" action="right" setHeld={setHeld} />
-          <Control label="Punch" action="punch" setHeld={setHeld} />
-          <Control label="Guard" action="guard" setHeld={setHeld} />
-        </div>
-      </footer>
+      {status.phase === 'round' && (
+        <footer className="arena-controls" aria-label="Fight controls">
+          <div className="arena-control-group" role="group" aria-label="Movement">
+            <Control label="Left" shortcut="A / ←" action="left" setHeld={setHeld} />
+            <Control label="Right" shortcut="D / →" action="right" setHeld={setHeld} />
+          </div>
+          <div className="arena-control-group arena-control-group--actions" role="group" aria-label="Combat">
+            <Control label="Punch" shortcut="J" action="punch" setHeld={setHeld} />
+            <Control label="Guard" shortcut="K" action="guard" setHeld={setHeld} />
+          </div>
+        </footer>
+      )}
     </main>
   );
 }
