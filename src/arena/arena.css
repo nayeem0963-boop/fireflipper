@@ -41,3 +41,10 @@
   .arena-score { padding-block: 3px; }
   .arena-controls p { display: none; }
 }
+
+.arena-cue { display: grid; justify-items: center; gap: 3px; pointer-events: none; }
+.arena-warning, .arena-feedback { padding: 2px 8px; border-radius: 5px; background: #241c2df2; }
+.arena-warning { color: #ffd299; }
+.arena-feedback--hit { color: #ffba7d; }
+.arena-feedback--block { color: #a3e9e5; }
+.arena-feedback--miss { color: #e1d8e6; }

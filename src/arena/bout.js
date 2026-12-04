@@ -7,6 +7,7 @@ const RECOVERY = 25;
 const HIT_STUN = 18;
 
 export const BOUT_STEP = 1 / TICKS_PER_SECOND;
+export const FEEDBACK_TICKS = 34;
 
 export function newBout() {
   return {
@@ -15,12 +16,20 @@ export function newBout() {
     clock: 45 * TICKS_PER_SECOND,
     rivalDelay: 20,
     result: null,
+    feedback: null,
   };
 }
 
-function strike(attacker, target) {
-  if (Math.abs(attacker.x - target.x) > REACH) return;
+function strike(bout, role, attacker, target) {
+  const inRange = Math.abs(attacker.x - target.x) <= REACH;
   const guarded = target.pose === 'block';
+  bout.feedback = {
+    kind: !inRange ? 'miss' : guarded ? 'block' : 'hit',
+    role,
+    x: target.x,
+    at: bout.clock,
+  };
+  if (!inRange) return;
   target.health = Math.max(0, target.health - (guarded ? 3 : 16));
   if (!guarded || !target.health) {
     target.pose = target.health ? 'hit' : 'down';
@@ -28,12 +37,12 @@ function strike(attacker, target) {
   }
 }
 
-function resolveAction(fighter, other) {
+function resolveAction(bout, role, fighter, other) {
   if (!fighter.ticks) return;
   fighter.ticks--;
   if (fighter.ticks) return;
   if (fighter.pose === 'punch') {
-    strike(fighter, other);
+    strike(bout, role, fighter, other);
     fighter.pose = 'recover';
     fighter.ticks = RECOVERY;
   } else if (fighter.pose !== 'down') {
@@ -59,8 +68,8 @@ function updateFighter(fighter, x, punch, guard) {
 export function stepBout(bout, { direction, punch, guard }) {
   if (bout.result) return;
   const { player, rival } = bout;
-  resolveAction(player, rival);
-  if (rival.health) resolveAction(rival, player);
+  resolveAction(bout, 'player', player, rival);
+  if (rival.health) resolveAction(bout, 'rival', rival, player);
 
   bout.clock--;
   if (!player.health || !rival.health || !bout.clock) {

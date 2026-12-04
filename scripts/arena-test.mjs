@@ -12,6 +12,7 @@ test('arcade strikes resolve once per punch and require range', () => {
   steps(bout, 1, { punch: true });
   steps(bout, 17);
   assert.equal(bout.rival.health, 100);
+  assert.equal(bout.feedback.kind, 'miss');
   const close = newBout();
   close.rival.x = -0.75;
   close.rivalDelay = 90;
@@ -19,6 +20,7 @@ test('arcade strikes resolve once per punch and require range', () => {
   steps(close, 1, { punch: true });
   steps(close, 18);
   assert.equal(close.rival.health, 84);
+  assert.equal(close.feedback.kind, 'hit');
   steps(close, 8);
   assert.equal(close.rival.health, 84);
 });
@@ -29,6 +31,8 @@ test('holding guard reduces a rival hit', () => {
   bout.rivalDelay = 0;
   steps(bout, 20, { guard: true });
   assert.equal(bout.player.health, 97);
+  assert.equal(bout.feedback.kind, 'block');
+  assert.equal(bout.feedback.role, 'rival');
 });
 
 test('round ends on timeout or knockout, and rematch resets state', () => {

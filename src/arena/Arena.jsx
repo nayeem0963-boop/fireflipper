@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import ModelFallback from '../city/ModelFallback.jsx';
 import Fighter from './Fighter.jsx';
-import { BOUT_STEP } from './bout.js';
+import { BOUT_STEP, FEEDBACK_TICKS } from './bout.js';
 import { MAX_ROUNDS, newMatch, startRound, stepMatch } from './match.js';
 import './arena.css';
 
@@ -11,12 +11,26 @@ const keys = {
   KeyJ: 'punch', KeyK: 'guard',
 };
 
+const FEEDBACK = {
+  player: { hit: 'Your punch landed', block: 'Basalt blocked', miss: 'Out of range' },
+  rival: { hit: 'Basalt landed a punch', block: 'You blocked', miss: 'Basalt missed' },
+};
+
+function recentFeedback(match) {
+  const { clock, feedback } = match.bout;
+  if (!feedback || clock <= feedback.at - FEEDBACK_TICKS) return null;
+  return feedback;
+}
+
 function statusOf(match) {
   const { player, rival, clock, result: roundResult } = match.bout;
+  const feedback = recentFeedback(match);
   return {
     player: player.health, rival: rival.health, seconds: Math.ceil(clock / 60), roundResult,
     round: match.round, phase: match.phase, playerWins: match.playerWins, rivalWins: match.rivalWins,
     matchResult: match.result,
+    feedback: feedback && FEEDBACK[feedback.role][feedback.kind],
+    feedbackKind: feedback?.kind,
     cue: rival.pose === 'punch' ? 'Basalt is winding up' : rival.pose === 'block' ? 'Basalt is guarding' : '',
   };
 }
@@ -40,6 +54,29 @@ function MatchLoop({ match, input, onStatus }) {
     }
   }, -1);
   return null;
+}
+
+function Impact({ match }) {
+  const ring = useRef(null);
+  const material = useRef(null);
+  useFrame(() => {
+    const state = match.current;
+    const feedback = recentFeedback(state);
+    const visible = state.phase === 'round' && feedback && feedback.kind !== 'miss';
+    ring.current.visible = Boolean(visible);
+    if (!visible) return;
+    const progress = (feedback.at - state.bout.clock) / FEEDBACK_TICKS;
+    ring.current.position.x = feedback.x;
+    ring.current.scale.setScalar(0.52 + progress * 0.7);
+    material.current.opacity = 1 - progress;
+    material.current.color.set(feedback.kind === 'block' ? '#92e0e1' : '#ffc07e');
+  });
+  return (
+    <mesh ref={ring} visible={false} position={[0, 1.18, 0.48]}>
+      <ringGeometry args={[0.23, 0.34, 12]} />
+      <meshBasicMaterial ref={material} transparent depthWrite={false} />
+    </mesh>
+  );
 }
 
 function Placeholder({ match, role, color }) {
@@ -185,6 +222,7 @@ export default function Arena() {
         <hemisphereLight args={['#ffdfc4', '#856c9b', 2.4]} />
         <directionalLight position={[-3, 6, 5]} color="#ffc590" intensity={2} />
         <Scenery />
+        <Impact match={match} />
         <MatchLoop match={match} input={input} onStatus={setStatus} />
         <ModelFallback fallback={(
           <>
@@ -208,7 +246,12 @@ export default function Arena() {
         </div>
         <label>Basalt · {status.rivalWins} {status.rivalWins === 1 ? 'win' : 'wins'} <progress max="100" value={status.rival} /></label>
       </div>
-      {status.phase === 'round' && <p className="arena-cue">{status.cue}</p>}
+      {status.phase === 'round' && (
+        <div className="arena-cue">
+          {status.cue && <p className="arena-warning">{status.cue}</p>}
+          {status.feedback && <p className={`arena-feedback arena-feedback--${status.feedbackKind}`}>{status.feedback}</p>}
+        </div>
+      )}
       {status.phase !== 'round' && (
         <div className="arena-card" aria-live="polite">
           <h2>{status.matchResult || status.roundResult || 'Sports Boy vs Basalt'}</h2>
