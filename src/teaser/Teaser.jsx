@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { createShowcase } from './showcase.js';
 import { createTeaserAudio } from './audio.js';
 import { clamp, createCut, DURATIONS, sampleCut } from './timeline.js';
@@ -296,7 +297,7 @@ export default function Teaser() {
                 {muted ? 'Unmute' : 'Mute'}
               </button>
             )}
-            <a href="/arena">Back to Arena</a>
+            <Link to="/arena">Back to Arena</Link>
           </div>
           {!type && <p>Direct recording is unavailable in this browser.</p>}
           {!ready && !error && <p role="status">Loading fighters…</p>}

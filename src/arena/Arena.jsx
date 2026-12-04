@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import ModelFallback from '../city/ModelFallback.jsx';
 import Fighter from './Fighter.jsx';
@@ -269,8 +270,8 @@ export default function Arena() {
           <button type="button" aria-pressed={muted} aria-label="Mute arena sound" onClick={toggleSound}>
             {muted ? 'Sound off' : 'Sound on'}
           </button>
-          <a href="/teaser">Cinematic teaser</a>
-          <a href="/city">Back to City</a>
+          <Link to="/teaser">Cinematic teaser</Link>
+          <Link to="/city">Back to City</Link>
         </div>
       </header>
       <div className="arena-score">
